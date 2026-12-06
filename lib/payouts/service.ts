@@ -214,5 +214,5 @@ export async function pendingForWorker(db: Db, workerId: string) {
     .select({ payoutId: payouts.id, netCents: payouts.netCents })
     .from(payouts)
     .innerJoin(submissions, eq(submissions.id, payouts.submissionId))
-    .where(and(eq(submissions.workerId, workerId), eq(payouts.state, "queued"), isNull(payouts.workerInvoice)));
+    .where(and(eq(submissions.workerId, workerId), inArray(payouts.state, ["funded", "queued"]), isNull(payouts.workerInvoice)));
 }

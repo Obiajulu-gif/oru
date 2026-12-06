@@ -159,4 +159,25 @@ describe("payout service", () => {
     expect(await getPayout(payoutId)).toMatchObject({ state: "funded", owedCents: 100, clientInvoice: null, fronted: true });
     await expect(approveSubmission(db, fake, subs[1].id)).rejects.toMatchObject({ code: "project_is_fronted" });
   });
+
+  it("fronted payout reaches the worker and gets paid", async () => {
+    const { subs, worker } = await seed({ fronted: true });
+    const { payoutId } = await acceptFronted(db, subs[0].id);
+    expect(await pendingForWorker(db, worker.id)).toEqual([{ payoutId, netCents: 90 }]);
+    await attachWorkerInvoice(db, payoutId, "fr-1", future());
+    await runPayouts(db, fake);
+    expect((await getPayout(payoutId)).state).toBe("paid");
+    expect(fake.paid).toEqual(["fr-1"]);
+  });
+
+  it("client pays after worker invoice is attached: funded, then runPayouts pays", async () => {
+    const { subs } = await seed();
+    const { payoutId } = await approveSubmission(db, fake, subs[0].id);
+    await attachWorkerInvoice(db, payoutId, "early-1", future());
+    fake.markPaid((await getPayout(payoutId)).clientPaymentHash!);
+    expect(await confirmClientPayment(db, fake, payoutId)).toBe("funded");
+    await runPayouts(db, fake);
+    expect((await getPayout(payoutId)).state).toBe("paid");
+    expect(fake.paid).toEqual(["early-1"]);
+  });
 });
