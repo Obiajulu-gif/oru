@@ -1,0 +1,70 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { makeTestDb } from "@/db/test-db";
+import { participants, payouts, projects, projectWorkers, tasks } from "@/db/schema";
+import { FakeAgencyNode } from "@/lib/fake-agency-node";
+import { setAgencyNodeForTests } from "@/lib/node";
+import { setDbForTests } from "@/lib/session";
+import { POST as approve } from "./client/submissions/[id]/approve/route";
+import { POST as confirm } from "./client/payouts/[id]/confirm/route";
+import { POST as submit } from "./worker/submissions/route";
+import { GET as pending } from "./worker/pending/route";
+import { POST as invoice } from "./worker/payouts/[id]/invoice/route";
+import { GET as balance } from "./worker/balance/route";
+
+const fake = new FakeAgencyNode();
+let ids: { c: string; w: string; task: string };
+
+const call = (h: (r: Request, c?: never) => Promise<Response>, code: string, body?: unknown, id?: string) =>
+  (h as (r: Request, c: unknown) => Promise<Response>)(
+    new Request("http://x/api", { method: body === undefined ? "GET" : "POST", headers: { cookie: `oru_code=${code}` }, body: body === undefined ? undefined : JSON.stringify(body) }),
+    { params: Promise.resolve({ id }) },
+  );
+
+beforeAll(async () => {
+  const db = await makeTestDb();
+  setDbForTests(db);
+  setAgencyNodeForTests(fake);
+  const [c] = await db.insert(participants).values({ role: "client", name: "C", inviteCode: "c1", fiberPeerId: "peer-c" }).returning();
+  const [w] = await db.insert(participants).values({ role: "worker", name: "W", inviteCode: "w1" }).returning();
+  const [p] = await db.insert(projects).values({ name: "P", clientId: c.id, priceCents: 100, cutBps: 1000 }).returning();
+  await db.insert(projectWorkers).values({ projectId: p.id, workerId: w.id });
+  const [t] = await db.insert(tasks).values({ projectId: p.id, title: "T", body: "B" }).returning();
+  ids = { c: c.id, w: w.id, task: t.id };
+  fake.setBudget("peer-c", 150);
+});
+
+describe("api routes", () => {
+  it("rejects wrong role and unauthenticated", async () => {
+    expect((await call(approve, "w1", {}, "x")).status).toBe(403);
+    expect((await call(approve, "nope", {}, "x")).status).toBe(401);
+  });
+
+  it("happy path ends with 90 cents paid; low budget gives top_up_budget", async () => {
+    const s1 = await (await call(submit, "w1", { taskId: ids.task, content: "one" })).json();
+    const s2 = await (await call(submit, "w1", { taskId: ids.task, content: "two" })).json();
+
+    const ok = await call(approve, "c1", {}, s1.id);
+    expect(ok.status).toBe(200);
+    const { payoutId, clientInvoice } = await ok.json();
+    // 150 budget - 100 pending < 100
+    const low = await call(approve, "c1", {}, s2.id);
+    expect(low.status).toBe(400);
+    expect(await low.json()).toEqual({ error: "top_up_budget" });
+
+    const db = (await import("@/lib/session")).getDbForRoutes();
+    const [row] = await db.select().from(payouts).where(eq(payouts.id, payoutId));
+    fake.markPaid(row.clientPaymentHash!);
+    expect(clientInvoice).toBe(row.clientInvoice);
+    expect((await (await call(confirm, "c1", {}, payoutId)).json()).state).toBe("queued");
+
+    const pend = await (await call(pending, "w1")).json();
+    expect(pend).toEqual([{ payoutId, netCents: 90 }]);
+    const inv = await call(invoice, "w1", { invoice: "fake-worker-inv", expiresAt: new Date(Date.now() + 3600_000).toISOString() }, payoutId);
+    expect(inv.status).toBe(200);
+
+    const bal = await (await call(balance, "w1")).json();
+    expect(bal.paidCents).toBe(90);
+    expect(bal.payouts[0].paymentHash).toBeTruthy();
+  });
+});

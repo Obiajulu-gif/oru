@@ -42,3 +42,6 @@ next-env.d.ts
 
 # sdd workspace
 .superpowers/
+
+# graphify
+graphify-out/
