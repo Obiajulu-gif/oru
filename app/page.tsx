@@ -1,69 +1,45 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import s from "./page.module.css";
+
+const steps = [
+  { n: "1", title: "Client sets a budget", body: "The client locks a task budget in a Fiber channel to the agency. The money stays in the client's wallet until they approve work." },
+  { n: "2", title: "Worker does the task", body: "Workers see which tasks are already funded before they start, so they never work for a budget that is not there." },
+  { n: "3", title: "Approve and pay", body: "When the client approves, the worker is paid in seconds. The agency keeps its cut on the same payment." },
+];
 
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className={s.main}>
+      <header className={s.hero}>
+        <p className={s.kicker}>Per-task payroll on Fiber Network</p>
+        <h1 className={s.title}>Oru</h1>
+        <p className={s.lead}>
+          Remote micro-workers get paid for each approved task, in seconds, not at the end of the month.
+          Clients only pay for work they accept. Agencies keep their margin without chasing invoices.
+        </p>
+        <Link href="/login" className={s.cta}>Log in with an invite code</Link>
+      </header>
+
+      <section className={s.steps} aria-label="How it works">
+        {steps.map((x) => (
+          <div key={x.n} className={s.step}>
+            <span className={s.num}>{x.n}</span>
+            <h2>{x.title}</h2>
+            <p>{x.body}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className={s.roles}>
+        <div><strong>Agency</strong><span>Runs the Fiber node, sets prices and its cut, opens payout channels to workers.</span></div>
+        <div><strong>Client</strong><span>Funds a budget from a browser wallet and approves or rejects each submission.</span></div>
+        <div><strong>Worker</strong><span>Submits tasks and watches the balance rise. No bank account needed.</span></div>
+      </section>
+
+      <p className={s.note}>
+        Testnet demo. Payments use oUSD, a test token on CKB testnet, so no real money moves. Wallets run in your browser
+        (Chrome or Edge).
+      </p>
+    </main>
   );
 }
