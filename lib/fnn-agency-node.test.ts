@@ -81,6 +81,14 @@ describe("fnn agency node", () => {
     await expect(node.payInvoice("fibt1x")).rejects.toThrow("node busy");
   });
 
+  it("openChannel sends hex units, private, with the udt script; RPC error gives ok:false", async () => {
+    const calls = stub({ open_channel: () => ({ temporary_channel_id: "0x1" }) });
+    expect(await node.openChannel("02ab", 20)).toEqual({ ok: true });
+    expect(calls[0].params).toEqual({ pubkey: "02ab", funding_amount: "0xc8", public: false, funding_udt_type_script: udt }); // 20 * 10 = 200
+    stub({ open_channel: () => ({ error: { message: "peer not connected" } }) });
+    expect(await node.openChannel("02ab", 20)).toEqual({ ok: false, error: "peer not connected" });
+  });
+
   it("rejects unitsPerCent <= 0", () => {
     expect(() => createFnnAgencyNode({ rpcUrl: "x", udtTypeScript: udt, unitsPerCent: BigInt(0) })).toThrow();
   });

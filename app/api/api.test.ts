@@ -11,6 +11,8 @@ import { POST as submit } from "./worker/submissions/route";
 import { GET as pending } from "./worker/pending/route";
 import { POST as invoice } from "./worker/payouts/[id]/invoice/route";
 import { GET as balance } from "./worker/balance/route";
+import { POST as workerPeer } from "./worker/peer/route";
+import { POST as openChannel } from "./agency/participants/[id]/channel/route";
 
 const fake = new FakeAgencyNode();
 let ids: { c: string; w: string; task: string };
@@ -30,6 +32,7 @@ beforeAll(async () => {
   const [p] = await db.insert(projects).values({ name: "P", clientId: c.id, priceCents: 100, cutBps: 1000 }).returning();
   await db.insert(projectWorkers).values({ projectId: p.id, workerId: w.id });
   const [t] = await db.insert(tasks).values({ projectId: p.id, title: "T", body: "B" }).returning();
+  await db.insert(participants).values({ role: "agency", name: "A", inviteCode: "a1" });
   ids = { c: c.id, w: w.id, task: t.id };
   fake.setBudget("peer-c", 150);
 });
@@ -66,5 +69,17 @@ describe("api routes", () => {
     const bal = await (await call(balance, "w1")).json();
     expect(bal.paidCents).toBe(90);
     expect(bal.payouts[0].paymentHash).toBeTruthy();
+  });
+
+  it("worker peer stores pubkey; agency opens a payout channel to it", async () => {
+    expect((await call(workerPeer, "c1", { pubkey: "x" })).status).toBe(403);
+    expect((await call(workerPeer, "w1", {})).status).toBe(400);
+    expect((await call(openChannel, "a1", { cents: 2000 }, ids.w)).status).toBe(400); // no fiberPeerId yet
+    expect((await call(workerPeer, "w1", { pubkey: "02w" })).status).toBe(200);
+    expect((await call(openChannel, "w1", { cents: 2000 }, ids.w)).status).toBe(403);
+    expect((await call(openChannel, "a1", { cents: 2000 }, ids.c)).status).toBe(400); // not a worker
+    const r = await call(openChannel, "a1", { cents: 2000 }, ids.w);
+    expect(await r.json()).toEqual({ ok: true });
+    expect(fake.opened).toEqual([{ pubkey: "02w", cents: 2000 }]);
   });
 });

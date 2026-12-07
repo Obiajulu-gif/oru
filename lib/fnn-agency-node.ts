@@ -71,6 +71,20 @@ export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtSc
       throw new Error("payment timeout"); // still in flight: caller requeues without burning an attempt
     },
 
+    async openChannel(pubkey, cents) {
+      try {
+        await rpc("open_channel", {
+          pubkey,
+          funding_amount: "0x" + (BigInt(cents) * unitsPerCent).toString(16),
+          public: false,
+          funding_udt_type_script: udt,
+        });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: (e as Error).message };
+      }
+    },
+
     async clientBudgetCents(clientPubkey) {
       const { channels } = (await rpc("list_channels", {})) ?? {};
       let units = BigInt(0);

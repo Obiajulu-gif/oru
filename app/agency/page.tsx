@@ -28,6 +28,8 @@ export default function Agency() {
   const [subs, setSubs] = useState<Sub[]>([]);
   const [failed, setFailed] = useState<Failed[]>([]);
   const [msg, setMsg] = useState("");
+  const [chan, setChan] = useState<Record<string, string>>({});
+  const [amt, setAmt] = useState<Record<string, number>>({});
 
   const load = useCallback(async () => {
     const [p, pe, s, f] = await Promise.all(
@@ -49,6 +51,15 @@ export default function Agency() {
     if (!r.ok) setMsg(`Error: ${(await r.json().catch(() => ({}))).error ?? r.status}`);
     await load();
     return r.ok;
+  }
+
+  async function openChannel(workerId: string, dollars: number) {
+    setMsg("");
+    const r = await fetch(`/api/agency/participants/${workerId}/channel`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cents: Math.round(dollars * 100) }),
+    });
+    const b = await r.json().catch(() => ({}));
+    setChan((c) => ({ ...c, [workerId]: r.ok && b.ok ? "Channel opening requested" : `Failed: ${b.error ?? r.status}` }));
   }
 
   async function newProject(e: React.FormEvent<HTMLFormElement>) {
@@ -130,6 +141,19 @@ export default function Agency() {
           </form>
         </section>
       </div>
+
+      <section>
+        <h2>Worker payout channels</h2>
+        {workers.map((w) => (
+          <p key={w.id}>
+            {w.name}{" "}
+            $<input type="number" min={1} step={1} value={amt[w.id] ?? 20} onChange={(e) => setAmt({ ...amt, [w.id]: Number(e.target.value) })} style={{ width: 80 }} aria-label={`Channel amount for ${w.name}`} />{" "}
+            <button onClick={() => openChannel(w.id, amt[w.id] ?? 20)}>Open payout channel</button>{" "}
+            {chan[w.id] && <span className={chan[w.id].startsWith("Failed") ? "err" : "muted"}>{chan[w.id]}</span>}
+          </p>
+        ))}
+        {!workers.length && <p className="muted">No workers</p>}
+      </section>
 
       <section>
         <h2>Fronted work to accept</h2>

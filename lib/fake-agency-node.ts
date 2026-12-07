@@ -5,6 +5,7 @@ type Inv = { invoice: string; amountCents: number; createdAt: number; paid: bool
 /** In-memory AgencyNode for tests and ORU_FAKE_NODE=1. */
 export class FakeAgencyNode implements AgencyNode {
   paid: string[] = [];
+  opened: { pubkey: string; cents: number }[] = [];
   private invoices = new Map<string, Inv>(); // by paymentHash
   private budgets = new Map<string, number>();
   private failsLeft = 0;
@@ -61,6 +62,12 @@ export class FakeAgencyNode implements AgencyNode {
     }
     this.paid.push(invoice);
     return { paymentHash, ok: true };
+  }
+
+  async openChannel(pubkey: string, cents: number) {
+    await this.up();
+    this.opened.push({ pubkey, cents });
+    return { ok: true };
   }
 
   async clientBudgetCents(clientPeerId: string) {
