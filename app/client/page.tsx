@@ -31,11 +31,11 @@ function Client() {
   const [dollars, setDollars] = useState("10.00");
   const [opening, setOpening] = useState<number | null>(null); // budget when the open was requested
   const [fundErr, setFundErr] = useState("");
-  const [polling, setPolling] = useState(false);
   const loading = useRef(false);
+  const again = useRef(false);
 
   const load = useCallback(async () => {
-    if (loading.current) return; // never overlap
+    if (loading.current) { again.current = true; return; } // never overlap; run once more after this one
     loading.current = true;
     try {
       const r = await fetch("/api/client/submissions");
@@ -47,6 +47,7 @@ function Client() {
       // retried on next poll
     } finally {
       loading.current = false;
+      if (again.current) { again.current = false; load(); }
     }
   }, []);
 
@@ -59,7 +60,7 @@ function Client() {
 
   // Poll every 5s while a channel is opening or any payout is still moving; stops itself when idle.
   const active = subs.some((x) => x.payoutState && !["paid", "failed"].includes(x.payoutState));
-  const shouldPoll = polling || active || opening !== null;
+  const shouldPoll = active || opening !== null;
   useEffect(() => {
     if (!shouldPoll) return;
     const t = setInterval(load, 5000);
@@ -69,6 +70,16 @@ function Client() {
   useEffect(() => {
     if (opening !== null && budget > opening) setOpening(null);
   }, [budget, opening]);
+
+  // Re-enable Fund if the budget never rises (channel open failed or is very slow).
+  useEffect(() => {
+    if (opening === null) return;
+    const t = setTimeout(() => {
+      setOpening(null);
+      setFundErr("Budget did not update after 5 minutes. Check your wallet and try again.");
+    }, 5 * 60_000);
+    return () => clearTimeout(t);
+  }, [opening]);
 
   const setBusyFor = (id: string, on: boolean) =>
     setBusy((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
@@ -91,7 +102,6 @@ function Client() {
       else if (!paid.ok && paid.error?.includes(IN_FLIGHT)) note(sub.id, "Payment pending, still in flight");
       else if (!paid.ok) note(sub.id, `Payment failed: ${paid.error}`);
       else note(sub.id, `Payment not confirmed yet${cd.state ? ` (${cd.state})` : ""}`);
-      setPolling(true);
     } catch (e) {
       note(sub.id, `Error: ${String(e)}`);
     } finally {

@@ -11,6 +11,7 @@ import { POST as submit } from "./worker/submissions/route";
 import { GET as pending } from "./worker/pending/route";
 import { POST as invoice } from "./worker/payouts/[id]/invoice/route";
 import { GET as balance } from "./worker/balance/route";
+import { POST as clientPeer } from "./client/peer/route";
 import { POST as workerPeer } from "./worker/peer/route";
 import { POST as openChannel } from "./agency/participants/[id]/channel/route";
 
@@ -84,5 +85,14 @@ describe("api routes", () => {
     const r = await call(openChannel, "a1", { cents: 2000 }, ids.w);
     expect(await r.json()).toEqual({ ok: true });
     expect(fake.opened).toEqual([{ pubkey: "02abababababababababababababababababababababababababababababababab", cents: 2000 }]);
+  });
+
+  it("client peer validates the pubkey", async () => {
+    const good = "03" + "ab".repeat(32);
+    expect((await call(clientPeer, "w1", { peerId: good })).status).toBe(403);
+    expect((await call(clientPeer, "c1", {})).status).toBe(400);
+    expect((await call(clientPeer, "c1", { peerId: "03zz" })).status).toBe(400);
+    expect((await call(clientPeer, "c1", { peerId: "04" + "ab".repeat(32) })).status).toBe(400);
+    expect((await call(clientPeer, "c1", { peerId: good })).status).toBe(200);
   });
 });
