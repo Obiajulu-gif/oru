@@ -44,7 +44,7 @@ export default function FiberSpike() {
     doc.setIn(["ckb", "udt_whitelist"], [...wl, OUSD_WHITELIST]);
     // Fiber identity key is per-session for the spike; CKB key is the funded test-client key.
     const fiberKey = crypto.getRandomValues(new Uint8Array(32));
-    await f.start(doc.toString({ lineWidth: 0 }), fiberKey, hex(ckbKey), undefined, "info", "/oru-spike");
+    await f.start(doc.toString({ lineWidth: 0 }), fiberKey, hex(ckbKey), undefined, "info", "/oru-" + (new URLSearchParams(location.search).get("db") ?? "spike"));
     setFiber(f);
     return { crossOriginIsolated: self.crossOriginIsolated, node: await f.nodeInfo() };
   });
@@ -62,6 +62,12 @@ export default function FiberSpike() {
       <button disabled={!fiber} onClick={() => run("channels", () => fiber.listChannels({}))}>4. List channels</button>
       <label>Agency invoice <input id="invoice" value={invoice} onChange={(e) => setInvoice(e.target.value)} style={{ width: "100%" }} /></label>
       <button disabled={!fiber} onClick={() => run("pay", () => fiber.sendPayment({ invoice }))}>5. Pay invoice</button>
+      <button disabled={!fiber} onClick={() => run("new invoice 0.90", async () => {
+        const preimage = "0x" + Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+        const r = await fiber.newInvoice({ amount: "0x5a", currency: "Fibt", description: "worker task", payment_preimage: preimage, expiry: "0xe10", udt_type_script: OUSD });
+        setInvoice(r.invoice_address);
+        return r.invoice_address;
+      })}>6. Create 0.90 invoice (worker)</button>
       <pre id="log" style={{ whiteSpace: "pre-wrap", background: "#111", color: "#0f0", padding: 12 }}>{log.join("\n")}</pre>
     </main>
   );
