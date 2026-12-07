@@ -53,18 +53,20 @@ export default function Agency() {
 
   async function newProject(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const f = new FormData(form);
     const ok = await post("/api/agency/projects", {
       name: f.get("name"), clientId: f.get("clientId"), priceCents: Number(f.get("priceCents")), cutBps: Number(f.get("cutBps")),
       fronted: f.get("fronted") === "on", workerIds: f.getAll("workerIds"),
     });
-    if (ok) e.currentTarget.reset();
+    if (ok) form.reset();
   }
 
   async function newTask(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    if (await post("/api/agency/tasks", { projectId: f.get("projectId"), title: f.get("title"), body: f.get("body") })) e.currentTarget.reset();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    if (await post("/api/agency/tasks", { projectId: f.get("projectId"), title: f.get("title"), body: f.get("body") })) form.reset();
   }
 
   if (auth === "loading") return <main className="ag"><style>{css}</style><p>Loading…</p></main>;
