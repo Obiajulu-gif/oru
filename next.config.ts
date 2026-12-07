@@ -6,6 +6,7 @@ const isolation = [
 ];
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@electric-sql/pglite"],
   async headers() {
     return [
       { source: "/client/:path*", headers: isolation },

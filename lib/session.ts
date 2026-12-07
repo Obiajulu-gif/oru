@@ -38,7 +38,7 @@ export function handle(role: Role, fn: (a: Args) => Promise<unknown>) {
     try {
       const me = await getParticipant(req);
       if (me.role !== role) throw forbidden();
-      const id = (ctx ? (await ctx.params).id : undefined) ?? "";
+      const id = (await ctx?.params)?.id ?? ""; // Next passes a ctx without params to static routes
       return Response.json(await fn({ req, me, db: getDbForRoutes(), node: getAgencyNode(), id }));
     } catch (e) {
       if (e instanceof HttpError) return Response.json({ error: e.code }, { status: e.status });
