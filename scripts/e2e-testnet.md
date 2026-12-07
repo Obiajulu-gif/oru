@@ -44,3 +44,4 @@ Use Chrome or Edge. Client on tunnel 1, worker on tunnel 2.
 | 2026-12-07 | Agency payout channel 20.00 oUSD to worker | ready in about 2 min | |
 | 2026-12-07 | Approve with worker online: click to paid | 4.2 s, worker +0.45, margin 0.05 | 0xd4bb8e5f8f447b349a5465891faa53b9d139365a129c25099c79529e9f0bb0a7 |
 | 2026-12-07 | Approve with worker offline: queued, then worker reopens `/worker` | paid 48 s after reopen (wallet start about 40 s) | 0x09b50cb30f60c5e2e4d77a19a5a9332d58cdddef019ba1917331dccc8863cc2e |
+| 2026-12-07 | After final-review fixes (4277b18): worker invoice passes amount/asset/payee check; click to paid | 11.7 s, worker +0.45, margin 0.05 | 0x58a775e4d9d92d7c1170efc9ff103d7a459bf0ebd6c8d35599b315bb30393c2a |
