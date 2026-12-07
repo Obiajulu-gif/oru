@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/client/:path*", headers: isolation },
       { source: "/worker/:path*", headers: isolation },
+      { source: "/dev/:path*", headers: isolation },
     ];
   },
 };
