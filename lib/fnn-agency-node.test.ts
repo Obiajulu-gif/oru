@@ -46,13 +46,13 @@ describe("fnn agency node", () => {
     let sent = false;
     stub({
       parse_invoice: parse,
-      get_payment: () => (sent ? { status: "Success" } : { error: { message: "not found" } }),
+      get_payment: () => (sent ? { status: "Success" } : { error: { message: "InvalidParameter: Payment session not found: x" } }),
       send_payment: () => ((sent = true), { payment_hash: "0xh" }),
     });
     expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: true });
     stub({ parse_invoice: parse, get_payment: () => ({ status: "Failed", failed_error: "no route" }), send_payment: () => ({}) });
     expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: false, error: "no route" });
-    stub({ parse_invoice: parse, get_payment: () => ({ error: { message: "nf" } }), send_payment: () => ({ error: { message: "bad invoice" } }) });
+    stub({ parse_invoice: parse, get_payment: () => ({ error: { message: "Payment session not found" } }), send_payment: () => ({ error: { message: "bad invoice" } }) });
     expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: false, error: "bad invoice" });
   });
 
@@ -74,6 +74,11 @@ describe("fnn agency node", () => {
     stub({ parse_invoice: parse, get_payment: () => ({ status: "Inflight" }), send_payment: noSend });
     const n = createFnnAgencyNode({ rpcUrl: "x", udtTypeScript: udt, unitsPerCent: BigInt(1), pollMs: 1, payTimeoutMs: 20 });
     await expect(n.payInvoice("fibt1x")).rejects.toThrow("payment timeout");
+  });
+
+  it("payInvoice rethrows a get_payment error that is not 'not found', without sending", async () => {
+    stub({ parse_invoice: parse, get_payment: () => ({ error: { message: "node busy" } }), send_payment: noSend });
+    await expect(node.payInvoice("fibt1x")).rejects.toThrow("node busy");
   });
 
   it("rejects unitsPerCent <= 0", () => {

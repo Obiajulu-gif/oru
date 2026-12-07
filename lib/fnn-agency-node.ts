@@ -50,7 +50,11 @@ export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtSc
     async payInvoice(invoice) {
       // Idempotent: look up any existing payment for this invoice before sending.
       const paymentHash: string = (await rpc("parse_invoice", { invoice })).invoice.data.payment_hash;
-      const existing = await rpc("get_payment", { payment_hash: paymentHash }).catch(() => undefined);
+      // Only "not found" means no payment yet; any other error (timeout, node down) must not trigger a send.
+      const existing = await rpc("get_payment", { payment_hash: paymentHash }).catch((e: Error) => {
+        if (/Payment session not found/.test(e.message)) return undefined;
+        throw e;
+      });
       if (existing?.status === "Success") return { paymentHash, ok: true };
       if (existing?.status !== "Created" && existing?.status !== "Inflight") {
         try {
