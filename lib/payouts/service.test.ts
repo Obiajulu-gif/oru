@@ -256,6 +256,19 @@ describe("payout service", () => {
     expect((await getPayout(old)).state).toBe("approved"); // outside the 24h window
   });
 
+  it("background confirm skips a row whose invoice lookup throws and still confirms the rest", async () => {
+    const { subs } = await seed({ n: 2 });
+    const { payoutId: bad } = await approveSubmission(db, fake, subs[0].id);
+    const { payoutId: good } = await approveSubmission(db, fake, subs[1].id);
+    const badHash = (await getPayout(bad)).clientPaymentHash!;
+    fake.markPaid((await getPayout(good)).clientPaymentHash!);
+    const node = Object.create(fake);
+    node.invoiceStatus = (h: string) => (h === badHash ? Promise.reject(new Error("invoice not found")) : fake.invoiceStatus(h));
+    await confirmPendingClientPayments(db, node);
+    expect((await getPayout(bad)).state).toBe("approved");
+    expect((await getPayout(good)).state).toBe("queued");
+  });
+
   // I3
   it("an expired client invoice is replaced on the next approve; a live one is kept", async () => {
     const { subs } = await seed();

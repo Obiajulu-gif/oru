@@ -14,7 +14,8 @@ export async function register() {
     ]);
     startPayoutRunner(async () => {
       const [db, node] = [getDbForRoutes(), getAgencyNode()];
-      await confirmPendingClientPayments(db, node); // client paid but its confirm call never landed
+      // Client paid but its confirm call never landed. A failure here must not stop worker payouts.
+      await confirmPendingClientPayments(db, node).catch((e) => console.error("confirm sweep", e));
       await runPayouts(db, node);
     }, 10_000);
   }

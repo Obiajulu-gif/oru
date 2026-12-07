@@ -128,7 +128,8 @@ export async function confirmPendingClientPayments(db: Db, node: AgencyNode, now
     .select({ id: payouts.id })
     .from(payouts)
     .where(and(eq(payouts.state, "approved"), isNotNull(payouts.clientPaymentHash), gt(payouts.updatedAt, new Date(now.getTime() - 24 * 3600_000))));
-  for (const r of rows) await confirmClientPayment(db, node, r.id);
+  // One bad row (e.g. an invoice the node no longer knows) must not block the others or the payout loop.
+  for (const r of rows) await confirmClientPayment(db, node, r.id).catch((e) => console.error("confirm", r.id, e));
 }
 
 export async function acceptFronted(db: Db, submissionId: string) {
