@@ -32,7 +32,7 @@ Use Chrome or Edge. Client on tunnel 1, worker on tunnel 2.
 6. [ ] Worker submits a task. Worker stays on the `/worker` page.
 7. [ ] Client clicks Approve. Worker balance rises within 10 seconds. Record the time.
 8. [ ] Agency view: paid and margin match (price 0.50, worker 0.45, margin 0.05 per task at 10%).
-9. [ ] Offline worker: worker closes the tab. Worker submits another task first (or from another tab, then closes it). Client approves: state shows "queued". Worker opens `/worker` again: paid within about 15 seconds (invoice on the next 5s tick, payout runner every 10s).
+9. [ ] Offline worker: worker closes the tab. Worker submits another task first (or from another tab, then closes it). Client approves: state shows "queued". Worker opens `/worker` again: paid within about 15 seconds after "Wallet: connected" shows (wallet start takes 30–45 s; then invoice on the next 5s tick, payout runner every 10s).
 10. [ ] Record payment hashes from `/api/worker/balance` in the run log below.
 
 ## Run log
