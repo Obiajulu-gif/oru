@@ -42,5 +42,12 @@ export function WalletGate({ role, children }: { role: Role; children: ReactNode
     );
   if (error) return <p style={{ ...box, color: "#b00020" }}>Could not start your Fiber wallet: {error}</p>;
   if (!wallet) return <p style={box}>Starting your Fiber wallet…</p>;
-  return <Ctx.Provider value={wallet}>{children}</Ctx.Provider>;
+  return <Live wallet={wallet}>{children}</Live>;
+}
+
+// Re-render consumers when the wallet's connected/lastError change (methods are closures, so a copy is fine).
+function Live({ wallet, children }: { wallet: Wallet; children: ReactNode }) {
+  const [snap, setSnap] = useState<Wallet>({ ...wallet });
+  useEffect(() => wallet.subscribe(() => setSnap({ ...wallet })), [wallet]);
+  return <Ctx.Provider value={snap}>{children}</Ctx.Provider>;
 }

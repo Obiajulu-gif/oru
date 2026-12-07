@@ -13,6 +13,7 @@ function Panel() {
       <p>pubkey: {w.pubkey}</p>
       <p>address: {w.address}</p>
       <p>balanceCents: {bal}</p>
+      <p>connected: {String(w.connected)}</p>
       <p>lastError: {w.lastError ?? "none"}</p>
       <button onClick={async () => setInv((await w.createInvoice(1, "dev 1 cent")).invoice)}>Create 1-cent invoice</button>
       <p>{inv}</p>
