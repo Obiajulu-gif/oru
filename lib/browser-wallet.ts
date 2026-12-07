@@ -77,7 +77,7 @@ async function boot(role: Role): Promise<Wallet> {
   doc.setIn(["fiber", "announce_listening_addr"], "false");
   const wl = (doc.getIn(["ckb", "udt_whitelist"]) as Any)?.toJSON?.() ?? [];
   doc.setIn(["ckb", "udt_whitelist"], [...wl, WHITELIST]);
-  await f.start(doc.toString({ lineWidth: 0 }), fromHex(fiberKey), fromHex(ckbKey), undefined, "info", "/oru-" + role);
+  await f.start(doc.toString({ lineWidth: 0 }), fromHex(fiberKey), fromHex(ckbKey), undefined, "info", "/oru-wallet-" + role);
 
   const info = await f.nodeInfo();
   const signer = new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet(), ckbKey);

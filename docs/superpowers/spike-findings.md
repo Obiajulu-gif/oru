@@ -19,7 +19,10 @@ Result: a browser fiber-js node opened an oUSD channel to the agency fnn through
 - Invoice: `new_invoice` with `currency "Fibt"`, `udt_type_script`, `payment_preimage` (`scripts/node/new-invoice.sh`). Invoice string prefix `fibt1`.
 - `tlc_fee_proportional_millionths` default `0x3e8` (0.1%) on both nodes.
 
-## Still to prove (Tasks 5/6)
-- Second leg: agency opens a channel to a worker browser node and pays the worker invoice (Path 2).
-- Re-paying the same invoice after a crash is rejected by Fiber (deferred T4 finding).
+## Worker leg (Path 2), proven 7 Dec
+- Agency `open_channel` 20.00 oUSD to a worker browser node (connected over the tunnel). `ChannelReady` after about 2 minutes. The worker wallet held 1000 testnet CKB, sent by the agency treasury with `scripts/node/send-ckb.mjs`. The acceptor side of a UDT channel needs its own CKB reserve, so onboarding a worker costs the agency some locked CKB (returned when the channel closes).
+- The worker browser node created a 0.90 oUSD invoice. The agency paid it through `createFnnAgencyNode().payInvoice`: `ok` in 1279 ms. Channel balances afterwards: agency 19.10, worker 0.90.
+- Paying the same invoice again: `send_payment` returns `Payment session already exists ... status: Success`. Fiber refuses the double payment, but the adapter must check `get_payment` first, or it reports a paid payout as failed.
+
+## Still to prove
 - Hosted LSP for an offline worker.
