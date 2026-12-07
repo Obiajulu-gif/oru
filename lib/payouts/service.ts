@@ -1,7 +1,8 @@
-import { and, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { participants, payouts, projects, submissions, tasks } from "@/db/schema";
-import type { AgencyNode } from "@/lib/agency-node";
+import { sameScript, type AgencyNode } from "@/lib/agency-node";
 import { splitFee } from "@/lib/money";
 import { next, type PayoutState } from "@/lib/payouts/machine";
 
@@ -69,13 +70,19 @@ export async function approveSubmission(db: Db, node: AgencyNode, submissionId: 
     payout = (await payoutFor(db, submissionId))!;
   }
 
-  if (!payout.clientInvoice) {
+  // An expired/cancelled client invoice can never be paid: replace it (retry payment after 1h).
+  const dead =
+    payout.state === "approved" &&
+    !!payout.clientPaymentHash &&
+    ["Expired", "Cancelled"].includes(await node.invoiceStatus(payout.clientPaymentHash));
+  if (!payout.clientInvoice || dead) {
     // Concurrent callers may both create an invoice; only the first stored one is ever shown.
     const inv = await node.createInvoice(payout.grossCents, `oru payout ${payout.id}`);
+    const old = payout.clientInvoice;
     await db
       .update(payouts)
       .set({ clientInvoice: inv.invoice, clientPaymentHash: inv.paymentHash, updatedAt: new Date() })
-      .where(and(eq(payouts.id, payout.id), isNull(payouts.clientInvoice)));
+      .where(and(eq(payouts.id, payout.id), old ? and(eq(payouts.state, "approved"), eq(payouts.clientInvoice, old)) : isNull(payouts.clientInvoice)));
     payout = (await payoutFor(db, submissionId))!;
   }
   return { payoutId: payout.id, clientInvoice: payout.clientInvoice! };
@@ -115,6 +122,15 @@ export async function confirmClientPayment(db: Db, node: AgencyNode, payoutId: s
   return (u ?? (await getPayout(db, payoutId))).state as PayoutState;
 }
 
+/** Background: confirm client payments whose confirm call never landed (closed tab). Last 24h only. */
+export async function confirmPendingClientPayments(db: Db, node: AgencyNode, now = new Date()) {
+  const rows = await db
+    .select({ id: payouts.id })
+    .from(payouts)
+    .where(and(eq(payouts.state, "approved"), isNotNull(payouts.clientPaymentHash), gt(payouts.updatedAt, new Date(now.getTime() - 24 * 3600_000))));
+  for (const r of rows) await confirmClientPayment(db, node, r.id);
+}
+
 export async function acceptFronted(db: Db, submissionId: string) {
   const { sub, project } = await loadSubmission(db, submissionId);
   if (!project.fronted) throw new OruError("project_not_fronted");
@@ -128,10 +144,36 @@ export async function acceptFronted(db: Db, submissionId: string) {
   return { payoutId: (await payoutFor(db, submissionId))!.id };
 }
 
-export async function attachWorkerInvoice(db: Db, payoutId: string, invoice: string, expiresAt: Date): Promise<void> {
+const worker = alias(participants, "worker");
+const bareKey = (k: string) => k.toLowerCase().replace(/^0x/, "");
+
+/**
+ * Stores the worker's invoice only if it asks for exactly this payout: net amount, in oUSD,
+ * payable to the worker's own node. Expiry comes from the invoice itself.
+ */
+export async function attachWorkerInvoice(db: Db, node: AgencyNode, payoutId: string, invoice: string): Promise<void> {
+  const [row] = await db
+    .select({ netCents: payouts.netCents, peer: worker.fiberPeerId })
+    .from(payouts)
+    .innerJoin(submissions, eq(submissions.id, payouts.submissionId))
+    .innerJoin(worker, eq(worker.id, submissions.workerId))
+    .where(eq(payouts.id, payoutId));
+  if (!row) throw new OruError("not_found");
+  const inv = await node.parseInvoice(invoice).catch(() => {
+    throw new OruError("invalid_invoice");
+  });
+  const ok =
+    inv.amountUnits === BigInt(row.netCents) * node.unitsPerCent &&
+    sameScript(inv.udtScript, node.udtScript) &&
+    !!inv.payee &&
+    !!row.peer &&
+    bareKey(inv.payee) === bareKey(row.peer) &&
+    !(inv.expiresAt && inv.expiresAt <= new Date());
+  if (!ok) throw new OruError("invalid_invoice");
+
   const r = await db
     .update(payouts)
-    .set({ workerInvoice: invoice, workerInvoiceExpiresAt: expiresAt, updatedAt: new Date() })
+    .set({ workerInvoice: invoice, workerInvoiceExpiresAt: inv.expiresAt ?? null, updatedAt: new Date() })
     .where(and(eq(payouts.id, payoutId), inArray(payouts.state, ["approved", "funded", "queued"]), isNull(payouts.workerInvoice))) // never overwrite an attached invoice
     .returning({ id: payouts.id });
   if (!r.length) throw new OruError("cannot_attach_invoice");
@@ -140,6 +182,12 @@ export async function attachWorkerInvoice(db: Db, payoutId: string, invoice: str
 export async function runPayouts(db: Db, node: AgencyNode, now = new Date()) {
   let paid = 0;
   let failed = 0;
+  // A restart mid-payment leaves rows in `paying`; requeue them (payInvoice is idempotent by payment hash).
+  await db
+    .update(payouts)
+    .set({ state: next("paying", "node_down", 0), updatedAt: new Date() })
+    .where(and(eq(payouts.state, "paying"), lt(payouts.updatedAt, new Date(now.getTime() - 120_000))));
+
   const due = await db
     .select()
     .from(payouts)
@@ -147,10 +195,30 @@ export async function runPayouts(db: Db, node: AgencyNode, now = new Date()) {
 
   for (const c of due) {
     if (c.workerInvoiceExpiresAt && c.workerInvoiceExpiresAt <= now) {
+      // A payment to this invoice may still be held or have settled: never drop it unless none/Failed.
+      let status;
+      let paymentHash;
+      try {
+        ({ paymentHash } = await node.parseInvoice(c.workerInvoice!));
+        status = await node.paymentStatus(paymentHash);
+      } catch {
+        break; // node down: leave everything as is
+      }
+      const same = and(eq(payouts.id, c.id), eq(payouts.state, c.state), eq(payouts.workerInvoice, c.workerInvoice!));
+      if (status === "Success") {
+        const [u] = await db
+          .update(payouts)
+          .set({ state: next(c.state as PayoutState, "pay_ok", c.attempts), workerPaymentHash: paymentHash, lastError: null, updatedAt: new Date() })
+          .where(same)
+          .returning({ id: payouts.id });
+        if (u) paid++;
+        continue;
+      }
+      if (status !== "none" && status !== "Failed") continue; // Created/Inflight: still in flight
       await db
         .update(payouts)
         .set({ workerInvoice: null, workerInvoiceExpiresAt: null, state: "queued", updatedAt: new Date() })
-        .where(and(eq(payouts.id, c.id), eq(payouts.state, c.state), eq(payouts.workerInvoice, c.workerInvoice!)));
+        .where(same);
       continue;
     }
 

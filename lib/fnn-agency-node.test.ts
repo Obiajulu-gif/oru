@@ -117,4 +117,55 @@ describe("fnn agency node", () => {
     });
     expect(await node.clientBudgetCents("02ab")).toBe(15); // 155 / 10 floored
   });
+
+  // Captured from the live agency fnn v0.11.0-rc2 parse_invoice (oUSD, 0x2d units).
+  const OUSD = {
+    code_hash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+    hash_type: "type" as const,
+    args: "0xdff7d3796f42fa047d2edbac12b91a05e4e5ea7bc5c1b8083be2b5275a0387a8",
+  };
+  const live = {
+    invoice: {
+      currency: "Fibt",
+      amount: "0x2d",
+      data: {
+        timestamp: "0x1a2512b154d",
+        payment_hash: "0xdf19ff1ba66ddb5eb2f913cd13c48d06851b122196a22366b26e7e2d0d0b43ac",
+        attrs: [
+          { description: "oru parse probe" },
+          { expiry_time: "0xe10" },
+          { final_htlc_minimum_expiry_delta: "0x927c00" },
+          { udt_script: "0x5500000010000000300000003100000025c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb0120000000dff7d3796f42fa047d2edbac12b91a05e4e5ea7bc5c1b8083be2b5275a0387a8" },
+          { payee_public_key: "02168fe6ef613b4f543612d2c0134da1294e9680107bf3edddceff6d68c8dcafe2" },
+        ],
+      },
+    },
+  };
+
+  it("parseInvoice reads amount, decoded udt script, payee and timestamp+expiry", async () => {
+    stub({ parse_invoice: () => live });
+    expect(await node.parseInvoice("fibt1x")).toEqual({
+      paymentHash: live.invoice.data.payment_hash,
+      amountUnits: BigInt(45),
+      udtScript: OUSD,
+      payee: "02168fe6ef613b4f543612d2c0134da1294e9680107bf3edddceff6d68c8dcafe2",
+      expiresAt: new Date(0x1a2512b154d + 3600_000),
+    });
+  });
+
+  it("parseInvoice: a CKB invoice has no udt script; a non-Fibt invoice throws", async () => {
+    stub({ parse_invoice: () => ({ invoice: { ...live.invoice, data: { ...live.invoice.data, attrs: [] } } }) });
+    expect((await node.parseInvoice("fibt1x")).udtScript).toBeUndefined();
+    stub({ parse_invoice: () => ({ invoice: { ...live.invoice, currency: "Fibb" } }) });
+    await expect(node.parseInvoice("fibb1x")).rejects.toThrow("not a Fibt invoice");
+  });
+
+  it("paymentStatus maps 'not found' to none and rethrows other errors", async () => {
+    stub({ get_payment: () => ({ error: { message: "InvalidParameter: Payment session not found: PaymentSessionKey {..}" } }) });
+    expect(await node.paymentStatus("0xh")).toBe("none");
+    stub({ get_payment: () => ({ status: "Inflight" }) });
+    expect(await node.paymentStatus("0xh")).toBe("Inflight");
+    stub({ get_payment: () => ({ error: { message: "node busy" } }) });
+    await expect(node.paymentStatus("0xh")).rejects.toThrow("node busy");
+  });
 });

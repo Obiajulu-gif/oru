@@ -16,6 +16,7 @@ import { POST as workerPeer } from "./worker/peer/route";
 import { POST as openChannel } from "./agency/participants/[id]/channel/route";
 
 const fake = new FakeAgencyNode();
+const WORKER_PEER = "03" + "cd".repeat(32);
 let ids: { c: string; w: string; task: string };
 
 const call = (h: (r: Request, c?: never) => Promise<Response>, code: string, body?: unknown, id?: string) =>
@@ -64,12 +65,20 @@ describe("api routes", () => {
 
     const pend = await (await call(pending, "w1")).json();
     expect(pend).toEqual([{ payoutId, netCents: 90 }]);
-    const inv = await call(invoice, "w1", { invoice: "fake-worker-inv", expiresAt: new Date(Date.now() + 3600_000).toISOString() }, payoutId);
+    expect((await call(workerPeer, "w1", { pubkey: WORKER_PEER })).status).toBe(200);
+    // C1: the invoice must ask for exactly the net amount, in oUSD, payable to the worker's own node
+    const wrong = fake.makeInvoice({ cents: 100_000, payee: WORKER_PEER }).invoice;
+    const r0 = await call(invoice, "w1", { invoice: wrong }, payoutId);
+    expect(r0.status).toBe(400);
+    expect(await r0.json()).toEqual({ error: "invalid_invoice" });
+    const good = fake.makeInvoice({ cents: 90, payee: WORKER_PEER }).invoice;
+    const inv = await call(invoice, "w1", { invoice: good }, payoutId);
     expect(inv.status).toBe(200);
 
     const bal = await (await call(balance, "w1")).json();
     expect(bal.paidCents).toBe(90);
     expect(bal.payouts[0].paymentHash).toBeTruthy();
+    await db.update(participants).set({ fiberPeerId: null }).where(eq(participants.id, ids.w)); // next test starts without a peer
   });
 
   it("worker peer stores pubkey; agency opens a payout channel to it", async () => {

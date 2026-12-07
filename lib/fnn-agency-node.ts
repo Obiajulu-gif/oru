@@ -1,7 +1,19 @@
 import { randomBytes } from "node:crypto";
-import type { AgencyNode } from "@/lib/agency-node";
+import { sameScript, type AgencyNode, type PaymentStatus, type UdtScript } from "@/lib/agency-node";
 
-export type UdtScript = { code_hash: string; hash_type: "type" | "data" | "data1" | "data2"; args: string };
+export type { UdtScript };
+
+const HASH_TYPES: Record<number, UdtScript["hash_type"]> = { 0: "data", 1: "type", 2: "data1", 4: "data2" };
+
+/** Decodes a molecule-serialized CKB Script (the invoice's `udt_script` attr). */
+export function decodeScript(hex: string): UdtScript | undefined {
+  const b = Buffer.from(hex.replace(/^0x/, ""), "hex");
+  if (b.length < 53 || b.readUInt32LE(0) !== b.length) return undefined;
+  const [o0, o1, o2] = [b.readUInt32LE(4), b.readUInt32LE(8), b.readUInt32LE(12)];
+  const hashType = HASH_TYPES[b[o1]];
+  if (o1 - o0 !== 32 || o2 !== o1 + 1 || !hashType) return undefined;
+  return { code_hash: "0x" + b.subarray(o0, o1).toString("hex"), hash_type: hashType, args: "0x" + b.subarray(o2 + 4).toString("hex") };
+}
 
 // Adapter for the agency's fnn node (v0.11.0-rc2) over plain JSON-RPC.
 export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtScript; unitsPerCent: bigint; payTimeoutMs?: number; pollMs?: number }): AgencyNode {
@@ -22,10 +34,35 @@ export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtSc
     return body.result;
   }
 
-  const sameScript = (s?: UdtScript) =>
-    !!s && s.hash_type === udt.hash_type && s.code_hash.toLowerCase() === udt.code_hash.toLowerCase() && s.args.toLowerCase() === udt.args.toLowerCase();
+  async function paymentStatus(paymentHash: string): Promise<PaymentStatus> {
+    // Only "not found" means no payment; any other error (timeout, node down) is rethrown.
+    try {
+      return (await rpc("get_payment", { payment_hash: paymentHash })).status;
+    } catch (e) {
+      if (/Payment session not found/.test((e as Error).message)) return "none";
+      throw e;
+    }
+  }
 
   return {
+    udtScript: udt,
+    unitsPerCent,
+    paymentStatus,
+
+    async parseInvoice(invoice) {
+      const { invoice: inv } = await rpc("parse_invoice", { invoice });
+      if (inv?.currency !== "Fibt") throw new Error("not a Fibt invoice");
+      const attrs: Record<string, string> = Object.assign({}, ...(inv.data?.attrs ?? []));
+      return {
+        paymentHash: inv.data.payment_hash,
+        amountUnits: BigInt(inv.amount ?? 0),
+        udtScript: attrs.udt_script ? decodeScript(attrs.udt_script) : undefined,
+        payee: attrs.payee_public_key,
+        // timestamp is ms, expiry_time is seconds
+        expiresAt: attrs.expiry_time ? new Date(Number(BigInt(inv.data.timestamp) + BigInt(attrs.expiry_time) * BigInt(1000))) : undefined,
+      };
+    },
+
     async createInvoice(amountCents, memo) {
       const r = await rpc("new_invoice", {
         amount: "0x" + (BigInt(amountCents) * unitsPerCent).toString(16),
@@ -50,13 +87,9 @@ export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtSc
     async payInvoice(invoice) {
       // Idempotent: look up any existing payment for this invoice before sending.
       const paymentHash: string = (await rpc("parse_invoice", { invoice })).invoice.data.payment_hash;
-      // Only "not found" means no payment yet; any other error (timeout, node down) must not trigger a send.
-      const existing = await rpc("get_payment", { payment_hash: paymentHash }).catch((e: Error) => {
-        if (/Payment session not found/.test(e.message)) return undefined;
-        throw e;
-      });
-      if (existing?.status === "Success") return { paymentHash, ok: true };
-      if (existing?.status !== "Created" && existing?.status !== "Inflight") {
+      const existing = await paymentStatus(paymentHash);
+      if (existing === "Success") return { paymentHash, ok: true };
+      if (existing !== "Created" && existing !== "Inflight") {
         try {
           await rpc("send_payment", { invoice });
         } catch (e) {
@@ -89,7 +122,7 @@ export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtSc
       const { channels } = (await rpc("list_channels", {})) ?? {};
       let units = BigInt(0);
       for (const c of channels ?? []) {
-        if (c.state?.state_name === "ChannelReady" && c.pubkey?.toLowerCase() === clientPubkey.toLowerCase() && sameScript(c.funding_udt_type_script))
+        if (c.state?.state_name === "ChannelReady" && c.pubkey?.toLowerCase() === clientPubkey.toLowerCase() && sameScript(c.funding_udt_type_script, udt))
           units += BigInt(c.remote_balance);
       }
       return Number(units / unitsPerCent);

@@ -21,6 +21,8 @@ const TABLE: Record<string, Target> = {
   "funded+worker_invoiced": "paying",
   "queued+worker_invoiced": "paying",
   "paying+pay_ok": "paid",
+  "funded+pay_ok": "paid", // expired worker invoice whose payment had already settled
+  "queued+pay_ok": "paid",
   "paying+pay_err": (attempts) => (attempts >= 3 ? "failed" : "queued"),
   "paying+invoice_expired": "queued",
   "paying+node_down": "queued",

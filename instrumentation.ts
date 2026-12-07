@@ -6,12 +6,16 @@ export async function register() {
   }
   // Retry queued payouts every 10s (long-running server only: laptop `next start` / `next dev`).
   if (process.env.ORU_PAYOUT_RUNNER !== "0") {
-    const [{ startPayoutRunner }, { runPayouts }, { getDbForRoutes }, { getAgencyNode }] = await Promise.all([
+    const [{ startPayoutRunner }, { confirmPendingClientPayments, runPayouts }, { getDbForRoutes }, { getAgencyNode }] = await Promise.all([
       import("@/lib/payouts/runner"),
       import("@/lib/payouts/service"),
       import("@/lib/session"),
       import("@/lib/node"),
     ]);
-    startPayoutRunner(() => runPayouts(getDbForRoutes(), getAgencyNode()), 10_000);
+    startPayoutRunner(async () => {
+      const [db, node] = [getDbForRoutes(), getAgencyNode()];
+      await confirmPendingClientPayments(db, node); // client paid but its confirm call never landed
+      await runPayouts(db, node);
+    }, 10_000);
   }
 }
