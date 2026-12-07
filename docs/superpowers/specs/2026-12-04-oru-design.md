@@ -68,6 +68,12 @@ Client browser node --(channel, client funds)--> Agency fnn (VPS) --(channel, ag
 3. **Agency node**: fnn v0.10.1 on a VPS. JSON-RPC bound to localhost or private network, called only by the backend through `@ckb-ccc/fiber`. WSS listener behind TLS for browser peers.
 4. **Client and worker nodes**: `fiber-js` in the browser. Keys stored in IndexedDB. App shows a key backup warning on first run.
 
+### Changes on 7 Dec 2026 (from organiser guidance)
+- Agency node is fnn **v0.11.0-rc2** (hosted LSP + hold invoices), not v0.10.1. Browser nodes must use a matching fiber-js.
+- **RUSD is unavailable**: the Stable++ faucet is broken and organisers say it will not return. Oru deploys its own testnet xUDT "oUSD" (2 decimals, cents) with CCC and whitelists it on the agency node and browser nodes. Fallback: CKB, with the dollar value shown beside it.
+- Host: the agency node runs on the founder's laptop (WSL). A Cloudflare tunnel exposes its websocket port as `wss://` for browser peers. Quick tunnels change URL on each restart; a named tunnel needs a Cloudflare account and a domain. The node is only reachable while the laptop is on, so the demo and judging windows need the laptop running.
+- Offline worker: the agency node can act as the worker's hosted LSP and hold the payment until the worker reconnects (deadline set by the TLC expiry, about 160 minutes minimum on release builds). Longer gaps keep the existing `queued` path.
+
 ## 5. Flows
 
 ### 5.1 Fund budget
