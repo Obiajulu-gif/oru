@@ -110,7 +110,7 @@ async function boot(role: Role): Promise<Wallet> {
       try {
         if (await isUp()) return set(true), true;
         await f.connectPeer({ address: AGENCY_WSS }).catch(() => {});
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 30; i++) { // tunnel dial can take >5s
           await sleep(500);
           if (await isUp()) return set(true), true;
         }
