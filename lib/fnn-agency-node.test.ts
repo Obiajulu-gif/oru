@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createFnnAgencyNode } from "@/lib/fnn-agency-node";
+
+const udt = { code_hash: "0xaa", hash_type: "type" as const, args: "0xbb" };
+const node = createFnnAgencyNode({ rpcUrl: "http://rpc", udtTypeScript: udt, unitsPerCent: BigInt(10) });
+
+// Stub fetch: handlers keyed by RPC method; each returns a result (or {error}). Records calls.
+function stub(handlers: Record<string, (p: any) => any>) {
+  const calls: { method: string; params: any }[] = [];
+  vi.stubGlobal("fetch", async (_u: string, init: { body: string }) => {
+    const { method, params } = JSON.parse(init.body);
+    calls.push({ method, params: params[0] });
+    const out = handlers[method](params[0]);
+    return { json: async () => (out?.error ? { error: out.error } : { result: out }) };
+  });
+  return calls;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("fnn agency node", () => {
+  it("createInvoice sends hex units and returns hash", async () => {
+    const calls = stub({ new_invoice: () => ({ invoice_address: "fibt1x", invoice: { data: { payment_hash: "0xh" } } }) });
+    expect(await node.createInvoice(5, "m")).toEqual({ invoice: "fibt1x", paymentHash: "0xh" });
+    expect(calls[0].params.amount).toBe("0x32"); // 5 * 10 = 50
+    expect(calls[0].params.udt_type_script).toEqual(udt);
+    expect(calls[0].params.payment_preimage).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+
+  it("createInvoice falls back to parse_invoice", async () => {
+    stub({ new_invoice: () => ({ invoice_address: "fibt1x" }), parse_invoice: () => ({ invoice: { data: { payment_hash: "0xp" } } }) });
+    expect((await node.createInvoice(1, "m")).paymentHash).toBe("0xp");
+  });
+
+  it("invoiceStatus maps Received to Open", async () => {
+    stub({ get_invoice: () => ({ status: "Received" }) });
+    expect(await node.invoiceStatus("0xh")).toBe("Open");
+    stub({ get_invoice: () => ({ status: "Paid" }) });
+    expect(await node.invoiceStatus("0xh")).toBe("Paid");
+  });
+
+  it("payInvoice success and failure", async () => {
+    stub({ send_payment: () => ({ payment_hash: "0xh", status: "Created" }), get_payment: () => ({ status: "Success" }) });
+    expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: true });
+    stub({ send_payment: () => ({ payment_hash: "0xh" }), get_payment: () => ({ status: "Failed", failed_error: "no route" }) });
+    expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: false, error: "no route" });
+    stub({ send_payment: () => ({ error: { message: "bad invoice" } }) });
+    expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "", ok: false, error: "bad invoice" });
+  });
+
+  it("throws RPC error message", async () => {
+    stub({ get_invoice: () => ({ error: { message: "nope" } }) });
+    await expect(node.invoiceStatus("0xh")).rejects.toThrow("nope");
+  });
+
+  it("clientBudgetCents filters by pubkey, state, script and floors", async () => {
+    const ch = (pubkey: string, state: string, script: object, remote: string) => ({
+      pubkey, state: { state_name: state }, funding_udt_type_script: script, remote_balance: remote,
+    });
+    stub({
+      list_channels: () => ({
+        channels: [
+          ch("02AB", "ChannelReady", udt, "0x64"), // 100 units
+          ch("02ab", "ChannelReady", udt, "0x37"), // 55 units
+          ch("02ab", "NegotiatingFunding", udt, "0x3e8"), // wrong state
+          ch("02cd", "ChannelReady", udt, "0x3e8"), // wrong peer
+          ch("02ab", "ChannelReady", { ...udt, args: "0xcc" }, "0x3e8"), // wrong asset
+        ],
+      }),
+    });
+    expect(await node.clientBudgetCents("02ab")).toBe(15); // 155 / 10 floored
+  });
+});

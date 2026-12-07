@@ -1,8 +1,10 @@
 import type { AgencyNode } from "@/lib/agency-node";
 import { FakeAgencyNode } from "@/lib/fake-agency-node";
+import { createFnnAgencyNode } from "@/lib/fnn-agency-node";
 
 let override: AgencyNode | undefined;
 let fake: FakeAgencyNode | undefined;
+let real: AgencyNode | undefined;
 
 export function setAgencyNodeForTests(node: AgencyNode | undefined) {
   override = node;
@@ -11,5 +13,14 @@ export function setAgencyNodeForTests(node: AgencyNode | undefined) {
 export function getAgencyNode(): AgencyNode {
   if (override) return override;
   if (process.env.ORU_FAKE_NODE === "1") return (fake ??= new FakeAgencyNode({ autoPayAfterMs: 2000 }));
-  throw new Error("Agency node not configured"); // real fnn adapter plugs in here
+  const { FNN_RPC_URL, ORU_UDT_CODE_HASH, ORU_UDT_ARGS, ORU_UDT_UNITS_PER_CENT } = process.env;
+  if (FNN_RPC_URL) {
+    if (!ORU_UDT_CODE_HASH || !ORU_UDT_ARGS) throw new Error("ORU_UDT_CODE_HASH and ORU_UDT_ARGS are required with FNN_RPC_URL");
+    return (real ??= createFnnAgencyNode({
+      rpcUrl: FNN_RPC_URL,
+      udtTypeScript: { code_hash: ORU_UDT_CODE_HASH, hash_type: "type", args: ORU_UDT_ARGS },
+      unitsPerCent: BigInt(ORU_UDT_UNITS_PER_CENT ?? 1),
+    }));
+  }
+  throw new Error("Agency node not configured");
 }
