@@ -72,14 +72,17 @@ describe("api routes", () => {
   });
 
   it("worker peer stores pubkey; agency opens a payout channel to it", async () => {
-    expect((await call(workerPeer, "c1", { pubkey: "x" })).status).toBe(403);
+    expect((await call(workerPeer, "c1", { pubkey: "02abababababababababababababababababababababababababababababababab" })).status).toBe(403);
     expect((await call(workerPeer, "w1", {})).status).toBe(400);
+    expect((await call(workerPeer, "w1", { pubkey: "02w" })).status).toBe(400);
     expect((await call(openChannel, "a1", { cents: 2000 }, ids.w)).status).toBe(400); // no fiberPeerId yet
-    expect((await call(workerPeer, "w1", { pubkey: "02w" })).status).toBe(200);
+    expect((await call(workerPeer, "w1", { pubkey: "02abababababababababababababababababababababababababababababababab" })).status).toBe(200);
     expect((await call(openChannel, "w1", { cents: 2000 }, ids.w)).status).toBe(403);
     expect((await call(openChannel, "a1", { cents: 2000 }, ids.c)).status).toBe(400); // not a worker
+    expect((await call(openChannel, "a1", { cents: 100_001 }, ids.w)).status).toBe(400); // over cap
+    expect((await call(openChannel, "a1", { cents: 0 }, ids.w)).status).toBe(400);
     const r = await call(openChannel, "a1", { cents: 2000 }, ids.w);
     expect(await r.json()).toEqual({ ok: true });
-    expect(fake.opened).toEqual([{ pubkey: "02w", cents: 2000 }]);
+    expect(fake.opened).toEqual([{ pubkey: "02abababababababababababababababababababababababababababababababab", cents: 2000 }]);
   });
 });

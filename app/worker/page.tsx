@@ -5,6 +5,9 @@ import { WalletGate, useWallet } from "@/components/WalletGate";
 import { formatCents } from "@/lib/money";
 import s from "./worker.module.css";
 
+// Module-level: survives remounts and is shared by the whole tab, so a payout is never invoiced twice concurrently.
+const inFlight = new Set<string>();
+
 type Task = { id: string; projectName: string; title: string; netCents: number; budgetLocked: boolean };
 
 export default function WorkerPage() {
@@ -22,7 +25,7 @@ function Worker() {
   const [shown, setShown] = useState(0);
   const [rising, setRising] = useState(false);
   const [cashOut, setCashOut] = useState(false);
-  const inFlight = useRef(new Set<string>());
+  const running = useRef(false);
   const w = useRef(wallet);
   w.current = wallet;
 
@@ -39,24 +42,33 @@ function Worker() {
   useEffect(() => {
     let stop = false;
     async function tick() {
-      const pend: { payoutId: string; netCents: number }[] = await fetch("/api/worker/pending").then((r) => (r.ok ? r.json() : []));
-      await Promise.all(
-        pend.filter((p) => !inFlight.current.has(p.payoutId)).map(async (p) => {
-          inFlight.current.add(p.payoutId);
+      if (running.current) return; // no overlapping ticks
+      running.current = true;
+      try {
+        const b = await fetch("/api/worker/balance").then((r) => (r.ok ? r.json() : null));
+        if (!stop && b) setPaid(b.paidCents);
+        if (stop || !w.current.connected) return;
+        const pend: { payoutId: string; netCents: number }[] = await fetch("/api/worker/pending").then((r) => (r.ok ? r.json() : []));
+        for (const p of pend) {
+          if (stop || !w.current.connected || inFlight.has(p.payoutId)) continue;
+          inFlight.add(p.payoutId);
           try {
             const { invoice, expiresAt } = await w.current.createInvoice(p.netCents, p.payoutId);
+            if (stop) continue;
             await fetch(`/api/worker/payouts/${p.payoutId}/invoice`, {
               method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ invoice, expiresAt }),
             });
           } catch {
             // retried on a later tick
           } finally {
-            inFlight.current.delete(p.payoutId);
+            inFlight.delete(p.payoutId);
           }
-        }),
-      );
-      const b = await fetch("/api/worker/balance").then((r) => (r.ok ? r.json() : null));
-      if (!stop && b) setPaid(b.paidCents);
+        }
+      } catch {
+        // network error: try again next tick
+      } finally {
+        running.current = false;
+      }
     }
     tick();
     const t = setInterval(tick, 5000);

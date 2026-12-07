@@ -132,7 +132,7 @@ export async function attachWorkerInvoice(db: Db, payoutId: string, invoice: str
   const r = await db
     .update(payouts)
     .set({ workerInvoice: invoice, workerInvoiceExpiresAt: expiresAt, updatedAt: new Date() })
-    .where(and(eq(payouts.id, payoutId), inArray(payouts.state, ["approved", "funded", "queued"])))
+    .where(and(eq(payouts.id, payoutId), inArray(payouts.state, ["approved", "funded", "queued"]), isNull(payouts.workerInvoice))) // never overwrite an attached invoice
     .returning({ id: payouts.id });
   if (!r.length) throw new OruError("cannot_attach_invoice");
 }

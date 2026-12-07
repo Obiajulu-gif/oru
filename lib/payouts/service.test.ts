@@ -127,14 +127,20 @@ describe("payout service", () => {
     expect(await pendingForWorker(db, worker.id)).toEqual([{ payoutId: id, netCents: 90 }]);
   });
 
+  it("a second worker invoice never overwrites the first", async () => {
+    const { subs } = await seed();
+    const id = await queuedPayout(subs[0].id);
+    await attachWorkerInvoice(db, id, "first", future());
+    await expect(attachWorkerInvoice(db, id, "second", future())).rejects.toMatchObject({ code: "cannot_attach_invoice" });
+    expect((await getPayout(id)).workerInvoice).toBe("first");
+  });
+
   it("three pay errors end failed; retryFailed requeues with attempts 0", async () => {
     const { subs } = await seed();
     const id = await queuedPayout(subs[0].id);
     fake.failNextPayments(3);
-    for (let i = 0; i < 3; i++) {
-      await attachWorkerInvoice(db, id, `f-${i}`, future());
-      await runPayouts(db, fake);
-    }
+    await attachWorkerInvoice(db, id, "f-0", future()); // kept across failed attempts
+    for (let i = 0; i < 3; i++) await runPayouts(db, fake);
     expect(await getPayout(id)).toMatchObject({ state: "failed", attempts: 3 });
     await retryFailed(db, id);
     expect(await getPayout(id)).toMatchObject({ state: "queued", attempts: 0 });

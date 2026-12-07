@@ -147,8 +147,8 @@ export default function Agency() {
         {workers.map((w) => (
           <p key={w.id}>
             {w.name}{" "}
-            $<input type="number" min={1} step={1} value={amt[w.id] ?? 20} onChange={(e) => setAmt({ ...amt, [w.id]: Number(e.target.value) })} style={{ width: 80 }} aria-label={`Channel amount for ${w.name}`} />{" "}
-            <button onClick={() => openChannel(w.id, amt[w.id] ?? 20)}>Open payout channel</button>{" "}
+            $<input type="number" min={1} max={1000} step={1} value={amt[w.id] ?? 20} onChange={(e) => setAmt({ ...amt, [w.id]: Number(e.target.value) })} style={{ width: 80 }} aria-label={`Channel amount for ${w.name}`} />{" "}
+            <button disabled={!((amt[w.id] ?? 20) >= 1)} onClick={() => openChannel(w.id, amt[w.id] ?? 20)}>Open payout channel</button>{" "}
             {chan[w.id] && <span className={chan[w.id].startsWith("Failed") ? "err" : "muted"}>{chan[w.id]}</span>}
           </p>
         ))}
