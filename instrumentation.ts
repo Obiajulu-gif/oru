@@ -1,6 +1,17 @@
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs" && !process.env.DATABASE_URL && process.env.ORU_LOCAL_DB === "1") {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (!process.env.DATABASE_URL && process.env.ORU_LOCAL_DB === "1") {
     const { ensureDb } = await import("@/db/client");
     await ensureDb();
+  }
+  // Retry queued payouts every 10s (long-running server only: laptop `next start` / `next dev`).
+  if (process.env.ORU_PAYOUT_RUNNER !== "0") {
+    const [{ startPayoutRunner }, { runPayouts }, { getDbForRoutes }, { getAgencyNode }] = await Promise.all([
+      import("@/lib/payouts/runner"),
+      import("@/lib/payouts/service"),
+      import("@/lib/session"),
+      import("@/lib/node"),
+    ]);
+    startPayoutRunner(() => runPayouts(getDbForRoutes(), getAgencyNode()), 10_000);
   }
 }
