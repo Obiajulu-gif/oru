@@ -1,12 +1,13 @@
 // Usage: ORU_LOCAL_DB=1 npx tsx scripts/seed.ts   (stop the dev server first; PGlite is single-process)
 // With DATABASE_URL set it seeds Neon instead. Expects a fresh database.
+import { randomBytes } from "node:crypto";
 import { ensureDb } from "../db/client";
 import { participants, projects, projectWorkers, tasks } from "../db/schema";
 
 async function main() {
   const db = await ensureDb();
-  const tag = Math.random().toString(36).slice(2, 6);
-  const mk = (role: string, name: string) => ({ role, name, inviteCode: `${role}-${name.toLowerCase()}-${tag}` });
+  // Each code is its own secret: knowing one code must not reveal another.
+  const mk = (role: string, name: string) => ({ role, name, inviteCode: `${role}-${name.toLowerCase()}-${randomBytes(6).toString("hex")}` });
 
   const [agency] = await db.insert(participants).values(mk("agency", "Agency")).returning();
   const [client] = await db.insert(participants).values(mk("client", "Client")).returning();
