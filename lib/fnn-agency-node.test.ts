@@ -11,7 +11,7 @@ function stub(handlers: Record<string, (p: any) => any>) {
     const { method, params } = JSON.parse(init.body);
     calls.push({ method, params: params[0] });
     const out = handlers[method](params[0]);
-    return { json: async () => (out?.error ? { error: out.error } : { result: out }) };
+    return { ok: true, json: async () => (out?.error ? { error: out.error } : { result: out }) };
   });
   return calls;
 }
@@ -39,13 +39,45 @@ describe("fnn agency node", () => {
     expect(await node.invoiceStatus("0xh")).toBe("Paid");
   });
 
-  it("payInvoice success and failure", async () => {
-    stub({ send_payment: () => ({ payment_hash: "0xh", status: "Created" }), get_payment: () => ({ status: "Success" }) });
+  const parse = () => ({ invoice: { data: { payment_hash: "0xh" } } });
+  const noSend = () => { throw new Error("send_payment must not be called"); };
+
+  it("payInvoice sends then succeeds, or fails", async () => {
+    let sent = false;
+    stub({
+      parse_invoice: parse,
+      get_payment: () => (sent ? { status: "Success" } : { error: { message: "not found" } }),
+      send_payment: () => ((sent = true), { payment_hash: "0xh" }),
+    });
     expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: true });
-    stub({ send_payment: () => ({ payment_hash: "0xh" }), get_payment: () => ({ status: "Failed", failed_error: "no route" }) });
+    stub({ parse_invoice: parse, get_payment: () => ({ status: "Failed", failed_error: "no route" }), send_payment: () => ({}) });
     expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: false, error: "no route" });
-    stub({ send_payment: () => ({ error: { message: "bad invoice" } }) });
-    expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "", ok: false, error: "bad invoice" });
+    stub({ parse_invoice: parse, get_payment: () => ({ error: { message: "nf" } }), send_payment: () => ({ error: { message: "bad invoice" } }) });
+    expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: false, error: "bad invoice" });
+  });
+
+  it("payInvoice already Success does not send", async () => {
+    stub({ parse_invoice: parse, get_payment: () => ({ status: "Success" }), send_payment: noSend });
+    expect(await node.payInvoice("fibt1x")).toEqual({ paymentHash: "0xh", ok: true });
+  });
+
+  it("payInvoice Inflight is polled to Success without sending", async () => {
+    const seq = ["Inflight", "Inflight", "Success"];
+    stub({ parse_invoice: parse, get_payment: () => ({ status: seq.shift() }), send_payment: noSend });
+    expect(await createFnnAgencyNode({ rpcUrl: "x", udtTypeScript: udt, unitsPerCent: BigInt(1), pollMs: 1 }).payInvoice("fibt1x")).toEqual({
+      paymentHash: "0xh",
+      ok: true,
+    });
+  });
+
+  it("payInvoice timeout throws", async () => {
+    stub({ parse_invoice: parse, get_payment: () => ({ status: "Inflight" }), send_payment: noSend });
+    const n = createFnnAgencyNode({ rpcUrl: "x", udtTypeScript: udt, unitsPerCent: BigInt(1), pollMs: 1, payTimeoutMs: 20 });
+    await expect(n.payInvoice("fibt1x")).rejects.toThrow("payment timeout");
+  });
+
+  it("rejects unitsPerCent <= 0", () => {
+    expect(() => createFnnAgencyNode({ rpcUrl: "x", udtTypeScript: udt, unitsPerCent: BigInt(0) })).toThrow();
   });
 
   it("throws RPC error message", async () => {
@@ -65,6 +97,8 @@ describe("fnn agency node", () => {
           ch("02ab", "NegotiatingFunding", udt, "0x3e8"), // wrong state
           ch("02cd", "ChannelReady", udt, "0x3e8"), // wrong peer
           ch("02ab", "ChannelReady", { ...udt, args: "0xcc" }, "0x3e8"), // wrong asset
+          ch("02ab", "ChannelReady", { ...udt, hash_type: "data" }, "0x3e8"), // wrong hash_type
+          { state: { state_name: "ChannelReady" }, remote_balance: "0x1" }, // no pubkey
         ],
       }),
     });

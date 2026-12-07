@@ -16,10 +16,12 @@ export function getAgencyNode(): AgencyNode {
   const { FNN_RPC_URL, ORU_UDT_CODE_HASH, ORU_UDT_ARGS, ORU_UDT_UNITS_PER_CENT } = process.env;
   if (FNN_RPC_URL) {
     if (!ORU_UDT_CODE_HASH || !ORU_UDT_ARGS) throw new Error("ORU_UDT_CODE_HASH and ORU_UDT_ARGS are required with FNN_RPC_URL");
+    const units = ORU_UDT_UNITS_PER_CENT ?? "1";
+    if (!/^[1-9]\d*$/.test(units)) throw new Error("ORU_UDT_UNITS_PER_CENT must be a positive integer");
     return (real ??= createFnnAgencyNode({
       rpcUrl: FNN_RPC_URL,
       udtTypeScript: { code_hash: ORU_UDT_CODE_HASH, hash_type: "type", args: ORU_UDT_ARGS },
-      unitsPerCent: BigInt(ORU_UDT_UNITS_PER_CENT ?? 1),
+      unitsPerCent: BigInt(units),
     }));
   }
   throw new Error("Agency node not configured");
