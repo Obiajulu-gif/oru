@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { WalletGate, useWallet } from "@/components/WalletGate";
+import { AppHeader } from "@/components/AppHeader";
 import { formatCents } from "@/lib/money";
-import s from "./worker.module.css";
+import { PayChip } from "@/components/PayChip";
 
 // Module-level: survives remounts and is shared by the whole tab, so a payout is never invoiced twice concurrently.
 const inFlight = new Set<string>();
 
-type Task = { id: string; projectName: string; title: string; netCents: number; budgetLocked: boolean };
+type Task = { id: string; projectName: string; title: string; netCents: number; budgetLocked: boolean; fronted: boolean };
 
 export default function WorkerPage() {
   return (
@@ -25,6 +26,7 @@ function Worker() {
   const [shown, setShown] = useState(0);
   const [rising, setRising] = useState(false);
   const [cashOut, setCashOut] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const running = useRef(false);
   const w = useRef(wallet);
   w.current = wallet;
@@ -33,10 +35,6 @@ function Worker() {
   useEffect(() => {
     fetch("/api/worker/peer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pubkey: wallet.pubkey }) });
   }, [wallet.pubkey]);
-
-  useEffect(() => {
-    fetch("/api/worker/tasks").then((r) => (r.ok ? r.json() : [])).then(setTasks);
-  }, []);
 
   // Every 5s: invoice each pending payout once (skip ids still in flight), then refresh balance.
   useEffect(() => {
@@ -47,6 +45,8 @@ function Worker() {
       try {
         const b = await fetch("/api/worker/balance").then((r) => (r.ok ? r.json() : null));
         if (!stop && b) setPaid(b.paidCents);
+        const ts = await fetch("/api/worker/tasks").then((r) => (r.ok ? r.json() : null));
+        if (!stop && ts) { setTasks(ts); setLoaded(true); }
         if (stop || !w.current.connected) return;
         const pend: { payoutId: string; netCents: number }[] = await fetch("/api/worker/pending").then((r) => (r.ok ? r.json() : []));
         for (const p of pend) {
@@ -84,38 +84,58 @@ function Worker() {
   }, [paid, shown]);
 
   return (
-    <main className={s.main}>
-      <h1>Oru worker</h1>
-      <p className={s.muted}>
-        Wallet: {wallet.connected ? "connected" : "not connected"}
-        {wallet.lastError && <span className={s.err}> ({wallet.lastError})</span>}
-      </p>
-      <section className={s.card}>
-        <div className={`${s.balance} ${rising ? s.rise : ""}`}>{formatCents(shown)}</div>
-        <span className={s.muted}>Earned (oUSD)</span>
-        <button onClick={() => setCashOut(true)}>Cash out</button>
-        {cashOut && (
-          <div className={s.dialog} role="dialog" aria-label="Cash out">
-            <strong>Naira cash-out — Mocked (roadmap)</strong>
-            <p className={s.muted}>Converting oUSD to Naira is not built yet.</p>
-            <button onClick={() => setCashOut(false)}>Close</button>
+    <>
+      <AppHeader role="worker" wallet={wallet} />
+      <main className="page">
+        <section className="card">
+          <span className="muted">Earned so far</span>
+          <div className="big" style={rising ? { color: "var(--brand)", transition: "color .4s" } : { transition: "color .4s" }} aria-live="polite">
+            {formatCents(shown)} <span className="muted">oUSD</span>
           </div>
-        )}
-      </section>
-      <section className={s.card}>
-        <strong>Your wallet address</strong>
-        <span className={s.addr}>{wallet.address}</span>
-        <span className={s.muted}>Your wallet needs a little CKB to accept a payout channel; your agency sends it.</span>
-      </section>
-      <h2>Tasks</h2>
-      {tasks.map((t) => (
-        <Link key={t.id} href={`/worker/tasks/${t.id}`} className={s.card}>
-          <strong>{t.title}</strong>
-          <span className={s.muted}>{t.projectName} · you earn {formatCents(t.netCents)}</span>
-          {t.budgetLocked && <span className={s.badge}>Budget locked ✓</span>}
-        </Link>
-      ))}
-      {!tasks.length && <p className={s.muted}>No tasks assigned yet.</p>}
-    </main>
+          <div className="row">
+            <button className="secondary" onClick={() => setCashOut((v) => !v)} aria-expanded={cashOut}>Cash out to Naira</button>
+          </div>
+          {cashOut && (
+            <p className="notice" role="status">
+              Cash out to Naira is coming soon. For now your oUSD stays safe in this browser wallet.
+            </p>
+          )}
+        </section>
+
+        <section style={{ display: "grid", gap: 10 }}>
+          <div className="spread">
+            <h2>Your tasks</h2>
+            <span className="muted">Updates every few seconds</span>
+          </div>
+          {tasks.map((t) => (
+            <Link key={t.id} href={`/worker/tasks/${t.id}`} className="card">
+              <div className="spread">
+                <strong>{t.title}</strong>
+                <strong>{formatCents(t.netCents)}</strong>
+              </div>
+              <div className="spread">
+                <span className="muted">{t.projectName}</span>
+                <PayChip task={t} />
+              </div>
+            </Link>
+          ))}
+          {!loaded && <p className="muted row"><span className="spinner" aria-hidden /> Loading tasks…</p>}
+          {loaded && !tasks.length && (
+            <div className="card">
+              <strong>No tasks yet</strong>
+              <span className="muted">New tasks from your agency appear here on their own. You do not need to refresh.</span>
+            </div>
+          )}
+        </section>
+
+        <details className="card">
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Wallet details</summary>
+          <span className="muted">Wallet address</span>
+          <span className="mono">{wallet.address}</span>
+          <span className="muted">Your agency sends a little CKB here so your wallet can receive payouts.</span>
+          {wallet.lastError && <span className="err">Last connection error: {wallet.lastError}</span>}
+        </details>
+      </main>
+    </>
   );
 }

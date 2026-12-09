@@ -4,7 +4,6 @@
   padding: 56px 20px 40px;
   display: grid;
   gap: 40px;
-  font-family: sans-serif;
 }
 
 .hero {
@@ -35,13 +34,14 @@
   margin-top: 6px;
   padding: 10px 16px;
   border-radius: 8px;
-  background: #137333;
+  background: var(--brand);
   color: #fff;
+  text-decoration: none;
   font-weight: 600;
 }
 
 .cta:hover {
-  background: #0f5c29;
+  background: var(--brand-hover);
 }
 
 .steps {
@@ -51,7 +51,8 @@
 }
 
 .step {
-  border: 1px solid #8884;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 14px;
   display: grid;
@@ -73,8 +74,8 @@
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  background: #e6f4ea;
-  color: #137333;
+  background: var(--brand-soft);
+  color: var(--brand);
   display: grid;
   place-items: center;
   font-size: 13px;
@@ -101,7 +102,7 @@
 .note {
   font-size: 13px;
   opacity: 0.6;
-  border-top: 1px solid #8884;
+  border-top: 1px solid var(--line);
   padding-top: 16px;
 }
 

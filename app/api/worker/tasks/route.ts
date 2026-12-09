@@ -21,6 +21,7 @@ export const GET = handle("worker", async ({ db, node, me }) => {
     body: task.body,
     priceCents: project.priceCents,
     netCents: splitFee(project.priceCents, project.cutBps).netCents,
+    fronted: project.fronted,
     budgetLocked: budgets.get(client.id)! >= project.priceCents,
   }));
 });
