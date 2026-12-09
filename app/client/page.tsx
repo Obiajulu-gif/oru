@@ -145,14 +145,14 @@ function Client() {
     const lowBudget = budget < x.priceCents;
     const st = statusLabel(x.payoutState ?? x.status);
     return (
-      <section key={x.id} className="card">
+      <section key={x.id} className="card enter">
         <div className="spread">
           <strong>{x.taskTitle}</strong>
           <strong>{formatCents(x.priceCents)}</strong>
         </div>
         <span className="muted">{x.projectName}</span>
         <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{x.content}</p>
-        <span className={`chip ${st.tone}`}>{st.label}</span>
+        <span key={st.label} className={`chip ${st.tone} enter`}>{st.label}</span>
         {x.status === "submitted" && !x.payoutState && (
           <>
             <div className="row">

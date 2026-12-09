@@ -42,7 +42,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
     body = <div className="card"><strong>Task not found</strong><span className="muted">It may have been removed by your agency.</span></div>;
   else if (done)
     body = (
-      <section className="card">
+      <section className="card enter">
         <span className="chip info">Sent for review</span>
         <h1>{task.title}</h1>
         <p>Your work was sent. You get {formatCents(task.netCents)} as soon as the client approves it. Keep the Oru tab open to receive it.</p>

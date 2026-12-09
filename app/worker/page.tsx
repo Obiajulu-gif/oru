@@ -78,6 +78,7 @@ function Worker() {
   // Animate the shown balance up to the real one.
   useEffect(() => {
     if (shown === paid) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(paid); return; }
     setRising(paid > shown);
     const t = setInterval(() => setShown((v) => (Math.abs(paid - v) <= 1 ? paid : v + Math.ceil((paid - v) / 8))), 40);
     return () => clearInterval(t);
@@ -89,9 +90,11 @@ function Worker() {
       <main className="page">
         <section className="card">
           <span className="muted">Earned so far</span>
-          <div className="big" style={rising ? { color: "var(--brand)", transition: "color .4s" } : { transition: "color .4s" }} aria-live="polite">
+          <div className="big" style={rising ? { color: "var(--brand)", transition: "color .4s" } : { transition: "color .4s" }} aria-hidden>
             {formatCents(shown)} <span className="muted">oUSD</span>
           </div>
+          {/* Announce only the settled amount, not every animation frame. */}
+          <span className="sr-only" aria-live="polite">{formatCents(paid)} oUSD earned</span>
           <div className="row">
             <button className="secondary" onClick={() => setCashOut((v) => !v)} aria-expanded={cashOut}>Cash out to Naira</button>
           </div>
@@ -108,7 +111,7 @@ function Worker() {
             <span className="muted">Updates every few seconds</span>
           </div>
           {tasks.map((t) => (
-            <Link key={t.id} href={`/worker/tasks/${t.id}`} className="card">
+            <Link key={t.id} href={`/worker/tasks/${t.id}`} className="card enter">
               <div className="spread">
                 <strong>{t.title}</strong>
                 <strong>{formatCents(t.netCents)}</strong>
