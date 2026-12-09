@@ -14,7 +14,7 @@ PID=$!
 trap 'kill $PID 2>/dev/null' EXIT
 HOST=""
 for _ in $(seq 60); do
-  HOST=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG" | head -1 || true)
+  HOST=$(grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG" | head -1 || true)
   [ -n "$HOST" ] && break
   sleep 1
 done
