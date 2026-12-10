@@ -45,3 +45,9 @@ Use Chrome or Edge. Client on tunnel 1, worker on tunnel 2.
 | 2026-12-07 | Approve with worker online: click to paid | 4.2 s, worker +0.45, margin 0.05 | 0xd4bb8e5f8f447b349a5465891faa53b9d139365a129c25099c79529e9f0bb0a7 |
 | 2026-12-07 | Approve with worker offline: queued, then worker reopens `/worker` | paid 48 s after reopen (wallet start about 40 s) | 0x09b50cb30f60c5e2e4d77a19a5a9332d58cdddef019ba1917331dccc8863cc2e |
 | 2026-12-07 | After final-review fixes (4277b18): worker invoice passes amount/asset/payee check; click to paid | 11.7 s, worker +0.45, margin 0.05 | 0x58a775e4d9d92d7c1170efc9ff103d7a459bf0ebd6c8d35599b315bb30393c2a |
+| 2026-12-09 | Restart on 1174582. Quick tunnels died after a network drop ("Unauthorized: Tunnel not found"); restarted tunnels, rebuilt app | pass after restart | |
+| 2026-12-09 | Fresh client and worker wallets (new origins), funded 1000 CKB each + 20.00 oUSD to client | committed | |
+| 2026-12-09 | Client budget channel 15.00 oUSD | ready in about 1 min | |
+| 2026-12-09 | Agency payout channel 20.00 oUSD to worker | first try failed ("capacity not enough", cells busy with client channel); retry ready in about 4 min | |
+| 2026-12-09 | Approve, worker tab in background: queued, paid once the tab was in front | 33.8 s, worker +0.45 | 0x11f03a1831c41fd637425a3bec3caa92aa48ad60073490afe3a0299f8ee3eecb |
+| 2026-12-09 | Approve, worker tab in front: click to paid | 14.0 s, worker +0.45, margin 0.05 per task | 0x6b474d630b25381464b9984ce49c93b3855215ed4f4dfa0abae21c4248bfc7a2 |
