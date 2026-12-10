@@ -302,3 +302,20 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 button.small, .btn.small { min-height: 32px; padding: 4px 12px; font-size: 14px; }
 .toast { position: fixed; left: 0; right: 0; margin: 0 auto; bottom: 20px; z-index: 10; width: min(560px, calc(100vw - 32px)); display: flex; gap: 12px; align-items: center; justify-content: space-between; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
+
+/* Wallet panel */
+.wallet { gap: 10px; }
+.wallet-addr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wallet-addr code {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.wallet details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.wallet details .mono { margin-top: 6px; padding: 8px 10px; border-radius: 6px; background: var(--bg); }
+.wallet .hint, .wallet .notice { margin: 0; }
+/* Small screens: the wallet panel already shows connection state, so keep the header on one line. */
+@media (max-width: 480px) { .appbar .chip.ok, .appbar .chip.wait { display: none; } }

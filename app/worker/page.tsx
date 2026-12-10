@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { WalletGate, useWallet } from "@/components/WalletGate";
 import { AppHeader } from "@/components/AppHeader";
+import { WalletPanel } from "@/components/WalletPanel";
 import { formatCents } from "@/lib/money";
 import { PayChip } from "@/components/PayChip";
 
@@ -88,6 +89,7 @@ function Worker() {
     <>
       <AppHeader role="worker" wallet={wallet} />
       <main className="page">
+        <WalletPanel wallet={wallet} hint="Your agency sends a little CKB here so your wallet can receive payouts." />
         <section className="card">
           <span className="muted">Earned so far</span>
           <div className="big" style={rising ? { color: "var(--brand)", transition: "color .4s" } : { transition: "color .4s" }} aria-hidden>
@@ -131,13 +133,6 @@ function Worker() {
           )}
         </section>
 
-        <details className="card">
-          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Wallet details</summary>
-          <span className="muted">Wallet address</span>
-          <span className="mono">{wallet.address}</span>
-          <span className="muted">Your agency sends a little CKB here so your wallet can receive payouts.</span>
-          {wallet.lastError && <span className="err">Last connection error: {wallet.lastError}</span>}
-        </details>
       </main>
     </>
   );

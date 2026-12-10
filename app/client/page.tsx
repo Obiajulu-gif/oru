@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { WalletGate, useWallet } from "@/components/WalletGate";
 import { formatCents } from "@/lib/money";
 import { AppHeader } from "@/components/AppHeader";
+import { WalletPanel } from "@/components/WalletPanel";
 import { errorText, statusLabel } from "@/lib/status";
 
 type Sub = {
@@ -179,6 +180,7 @@ function Client() {
     <>
       <AppHeader role="client" wallet={wallet} />
       <main className="page">
+        <WalletPanel wallet={wallet} hint="Send testnet CKB and oUSD to this address before you add budget." />
         <section className="card">
           <span className="muted">Available budget</span>
           <div className="big">{formatCents(budget)} <span className="muted">oUSD</span></div>
@@ -214,13 +216,6 @@ function Client() {
           </section>
         )}
 
-        <details className="card">
-          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Wallet details</summary>
-          <span className="muted">Wallet address</span>
-          <span className="mono">{wallet.address}</span>
-          <span className="muted">Send testnet CKB and oUSD to this address before you add budget.</span>
-          {wallet.lastError && <span className="err">Last connection error: {wallet.lastError}</span>}
-        </details>
       </main>
     </>
   );
