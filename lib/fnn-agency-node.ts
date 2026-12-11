@@ -16,13 +16,13 @@ export function decodeScript(hex: string): UdtScript | undefined {
 }
 
 // Adapter for the agency's fnn node (v0.11.0-rc2) over plain JSON-RPC.
-export function createFnnAgencyNode(opts: { rpcUrl: string; udtTypeScript: UdtScript; unitsPerCent: bigint; payTimeoutMs?: number; pollMs?: number; rpcToken?: string }): AgencyNode {
+export function createFnnAgencyNode(opts: { rpcUrl: string | (() => Promise<string>); udtTypeScript: UdtScript; unitsPerCent: bigint; payTimeoutMs?: number; pollMs?: number; rpcToken?: string }): AgencyNode {
   const { rpcUrl, rpcToken, udtTypeScript: udt, unitsPerCent, payTimeoutMs = 60_000, pollMs = 500 } = opts;
   if (unitsPerCent <= BigInt(0)) throw new Error("unitsPerCent must be > 0");
   let id = 0;
 
   async function rpc(method: string, param: object): Promise<any> {
-    const res = await fetch(rpcUrl, {
+    const res = await fetch(typeof rpcUrl === "string" ? rpcUrl : await rpcUrl(), {
       method: "POST",
       signal: AbortSignal.timeout(15_000),
       headers: { "content-type": "application/json", ...(rpcToken ? { authorization: `Bearer ${rpcToken}` } : {}) },

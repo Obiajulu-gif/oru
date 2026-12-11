@@ -29,6 +29,13 @@ const WHITELIST = {
   auto_accept_amount: "1000",
 };
 const AGENCY_WSS = process.env.NEXT_PUBLIC_AGENCY_WSS ?? "";
+// Without a built-in address, ask the app each dial: the node's tunnel host can change.
+async function agencyWss(): Promise<string> {
+  if (AGENCY_WSS) return AGENCY_WSS;
+  const r = await fetch("/api/node/address", { cache: "no-store" });
+  if (!r.ok) throw new Error("Agency node offline");
+  return (await r.json()).wss;
+}
 const AGENCY_PUBKEY = (process.env.NEXT_PUBLIC_AGENCY_PUBKEY ?? "").toLowerCase();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,7 +84,7 @@ export function startWallet(role: Role): Promise<Wallet> {
 }
 
 async function boot(role: Role): Promise<Wallet> {
-  if (!AGENCY_WSS || !AGENCY_PUBKEY) throw new Error("NEXT_PUBLIC_AGENCY_WSS and NEXT_PUBLIC_AGENCY_PUBKEY must be set");
+  if (!AGENCY_PUBKEY) throw new Error("NEXT_PUBLIC_AGENCY_PUBKEY must be set");
   const [{ Fiber }, { parseDocument }, { ccc }] = await Promise.all([import("@nervosnetwork/fiber-js"), import("yaml"), import("@ckb-ccc/core")]);
   const { fiberKey, ckbKey } = await loadKeys(role);
   const f: Any = new Fiber();
@@ -109,13 +116,13 @@ async function boot(role: Role): Promise<Wallet> {
     const ensureConnected = async () => {
       try {
         if (await isUp()) return set(true), true;
-        await f.connectPeer({ address: AGENCY_WSS }).catch(() => {});
+        await f.connectPeer({ address: await agencyWss() }).catch(() => {});
         for (let i = 0; i < 30; i++) { // tunnel dial can take >5s
           await sleep(500);
           if (await isUp()) return set(true), true;
         }
       } catch {}
-      return set(false, "Can't reach the agency node"), false;
+      return set(false, "Can't reach the agency node. It may be offline"), false;
     };
 
     const wallet: Wallet = {

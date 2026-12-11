@@ -79,3 +79,10 @@ export const payouts = pgTable("payouts", {
   lastError: text("last_error"),
   updatedAt: ts("updated_at"),
 });
+
+// Small runtime settings. "node_host": public host of the agency node gateway (changes when its tunnel restarts).
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: ts("updated_at"),
+});
