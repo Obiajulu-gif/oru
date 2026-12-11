@@ -5,7 +5,8 @@ export async function register() {
     await ensureDb();
   }
   // Retry queued payouts every 10s (long-running server only: laptop `next start` / `next dev`).
-  if (process.env.ORU_PAYOUT_RUNNER !== "0") {
+  // On Vercel the agency server calls /api/cron/payouts instead.
+  if (process.env.ORU_PAYOUT_RUNNER !== "0" && !process.env.VERCEL) {
     const [{ startPayoutRunner }, { confirmPendingClientPayments, runPayouts }, { getDbForRoutes }, { getAgencyNode }] = await Promise.all([
       import("@/lib/payouts/runner"),
       import("@/lib/payouts/service"),
