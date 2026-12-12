@@ -96,9 +96,15 @@ function Client() {
       if (!a.ok) { note(sub.id, errorText(ad.error)); return; }
       const paid = await w.current.pay(ad.clientInvoice); // never throws
       // Always confirm: the server decides by invoice status (also covers fake-node mode).
-      const c = await fetch(`/api/client/payouts/${ad.payoutId}/confirm`, POST);
-      const cd = await c.json().catch(() => ({}));
-      const ok = c.ok && ["funded", "queued", "paying", "paid"].includes(cd.state);
+      // The agency node can take a moment to mark the invoice paid; ask again briefly before falling back to the sweep.
+      let c: Response, cd: { state?: string };
+      for (let i = 0; ; i++) {
+        c = await fetch(`/api/client/payouts/${ad.payoutId}/confirm`, POST);
+        cd = await c.json().catch(() => ({}));
+        if (!paid.ok || !c.ok || cd.state !== "approved" || i >= 8) break;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      const ok = c.ok && ["funded", "queued", "paying", "paid"].includes(cd.state ?? "");
       if (ok) note(sub.id, cd.state === "paid" ? "Worker paid." : "Payment sent. The worker is paid in a few seconds.");
       else if (!paid.ok && paid.error?.includes(IN_FLIGHT)) note(sub.id, "Payment is still on its way. This page updates on its own.");
       else if (!paid.ok) note(sub.id, `Payment did not go through: ${paid.error}. Try again.`);
