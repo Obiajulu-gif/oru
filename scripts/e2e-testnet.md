@@ -54,3 +54,5 @@ Use Chrome or Edge. Client on tunnel 1, worker on tunnel 2.
 | 2026-12-12 | Hosted: app on Vercel (oru-fiber.vercel.app, worker on oru-fiber-worker.vercel.app), Neon DB, node on laptop behind gateway + quick tunnel | site reads node address at runtime | |
 | 2026-12-12 | Hosted: client budget channel 10.00 oUSD, agency channel 20.00 oUSD to worker | ready in about 1 min each | |
 | 2026-12-12 | Hosted: approve with worker online, click to paid | 4.5 s, worker +0.45 | 0x29d23671d80c9bae0164e2f8ba6f7474ba70435bc1c405245f765216fab93e12 |
+| 2026-12-12 | Demo recording (Playwright, Chrome, one browser per wallet): faucet, budget, agency channel, task, approve | worker paid 18.7 s after approve | |
+| 2026-12-12 | Found: two channel opens at once against the agency's single CKB/oUSD cells fail ("capacity not enough"); gave the agency 15 more cells | parallel judges ok | 0x37f9313a67db2a897d2685f94d4a955771f20f97798ccb897c2a35362ca02a3a |

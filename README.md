@@ -29,6 +29,7 @@ Use a desktop browser. Each step takes a few seconds unless stated.
 1. **Client.** Open the client URL, log in with the client code, and click
    **I understand, start my wallet**. Wait for **Connected to agency**.
 2. Click **Get test funds** (1000 test CKB and 20.00 oUSD). Wait about one minute.
+   If it says to try again, another claim is still settling; wait a minute and click again.
 3. Click **Add budget** with 10.00. This opens a Fiber channel from your wallet to the agency
    and takes 1 to 2 minutes on testnet. The budget then shows **$10.00**.
 4. **Worker.** In a second tab, open the worker URL and log in with the worker code.
@@ -38,7 +39,8 @@ Use a desktop browser. Each step takes a few seconds unless stated.
    **Open channel**. This takes about a minute.
 6. **Worker.** Open a task, write an answer, and click **Submit work**.
 7. **Client.** Click **Refresh**, then **Approve and pay $0.50**.
-8. **Worker.** Keep the worker tab open. **Earned so far** goes up by $0.45 within seconds.
+8. **Worker.** Keep the worker tab open (reloading it restarts the wallet). **Earned so far** goes up
+   by $0.45 within seconds.
    The agency keeps $0.05 (10%).
 
 ## How it uses Fiber
@@ -56,7 +58,8 @@ Use a desktop browser. Each step takes a few seconds unless stated.
 
 - Client, worker and agency roles with invite-code login.
 - Browser Fiber wallets, test-fund faucet, budget channels, worker payout channels.
-- Submit, approve, pay. Measured on the live site: 4.5 s from click to worker paid.
+- Submit, approve, pay. Measured on the live site: 4.5 s and 18.7 s from the client's click to the worker's
+  balance going up (two runs).
 - Agency: projects, tasks, failed-payout retry, fronted work (agency pays before the client).
 - Test log with transaction and payment hashes: [scripts/e2e-testnet.md](scripts/e2e-testnet.md).
 
