@@ -89,7 +89,7 @@ function Worker() {
     <>
       <AppHeader role="worker" wallet={wallet} />
       <main className="page">
-        <WalletPanel wallet={wallet} hint="Your agency sends a little CKB here so your wallet can receive payouts." />
+        <WalletPanel wallet={wallet} hint="Your wallet needs a little testnet CKB to receive payouts." faucet="worker" />
         <section className="card">
           <span className="muted">Earned so far</span>
           <div className="big" style={rising ? { color: "var(--brand)", transition: "color .4s" } : { transition: "color .4s" }} aria-hidden>

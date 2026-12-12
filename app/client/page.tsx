@@ -180,7 +180,7 @@ function Client() {
     <>
       <AppHeader role="client" wallet={wallet} />
       <main className="page">
-        <WalletPanel wallet={wallet} hint="Send testnet CKB and oUSD to this address before you add budget." />
+        <WalletPanel wallet={wallet} hint="Your wallet needs testnet CKB and oUSD before you add budget." faucet="client" />
         <section className="card">
           <span className="muted">Available budget</span>
           <div className="big">{formatCents(budget)} <span className="muted">oUSD</span></div>

@@ -29,6 +29,9 @@ const ERRORS: Record<string, string> = {
   project_not_fronted: "This project is not fronted. The client reviews its work.",
   invalid_invoice: "The payment request was not valid. Try again.",
   cannot_attach_invoice: "The payment request was not valid. Try again.",
+  faucet_used: "Test funds were already sent to this account.",
+  faucet_unavailable: "Test funds are not available on this site.",
+  faucet_failed: "Could not send test funds. Try again in a minute.",
 };
 export function errorText(code: unknown): string {
   const c = String(code ?? "");
