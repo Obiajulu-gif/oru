@@ -51,3 +51,6 @@ Use Chrome or Edge. Client on tunnel 1, worker on tunnel 2.
 | 2026-12-09 | Agency payout channel 20.00 oUSD to worker | first try failed ("capacity not enough", cells busy with client channel); retry ready in about 4 min | |
 | 2026-12-09 | Approve, worker tab in background: queued, paid once the tab was in front | 33.8 s, worker +0.45 | 0x11f03a1831c41fd637425a3bec3caa92aa48ad60073490afe3a0299f8ee3eecb |
 | 2026-12-09 | Approve, worker tab in front: click to paid | 14.0 s, worker +0.45, margin 0.05 per task | 0x6b474d630b25381464b9984ce49c93b3855215ed4f4dfa0abae21c4248bfc7a2 |
+| 2026-12-12 | Hosted: app on Vercel (oru-fiber.vercel.app, worker on oru-fiber-worker.vercel.app), Neon DB, node on laptop behind gateway + quick tunnel | site reads node address at runtime | |
+| 2026-12-12 | Hosted: client budget channel 10.00 oUSD, agency channel 20.00 oUSD to worker | ready in about 1 min each | |
+| 2026-12-12 | Hosted: approve with worker online, click to paid | 4.5 s, worker +0.45 | 0x29d23671d80c9bae0164e2f8ba6f7474ba70435bc1c405245f765216fab93e12 |

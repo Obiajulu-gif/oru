@@ -1,5 +1,19 @@
 # Hosting Oru for judges
 
+## Current setup: Vercel + node on a laptop (no server)
+
+- App: https://oru-fiber.vercel.app (clients, agency) and https://oru-fiber-worker.vercel.app (workers).
+  Two origins so one browser can hold a client wallet and a worker wallet at once.
+- Database: Neon, added through the Vercel Neon integration (`DATABASE_URL`).
+- Vercel env: `FNN_RPC_URL=gateway`, `FNN_RPC_TOKEN`, `CRON_SECRET`, `NEXT_PUBLIC_AGENCY_PUBKEY`, `ORU_UDT_*`.
+- Laptop (WSL): `bash scripts/node/run-laptop-agency.sh` starts the node, `scripts/node/gateway.mjs`
+  and a Cloudflare quick tunnel. The gateway tells the app the tunnel host and calls the payout
+  sweep every 15 s. Secrets are in `~/oru-node/gateway.env`.
+- When the laptop is off, the site still loads; wallets show the agency node as unreachable and
+  payouts wait until it is back.
+
+## Alternative: a VM instead of the laptop
+
 Two free pieces:
 
 | Piece | Where | Why there |
